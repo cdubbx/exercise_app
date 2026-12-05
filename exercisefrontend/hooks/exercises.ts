@@ -154,6 +154,8 @@ export const useFetchedSavedWorkOuts = () => {
   useFocusEffect(useCallback(() => {
     refresh();
     return () => { generation.current++; };
+  // Re-run the focused load when the session verifies after reconnecting.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refresh, reconnectCount]));
   const data = fetched && fetched.key === key ? fetched.data : cached;
   const forget = (id: unknown) => {
@@ -216,6 +218,8 @@ export const useUploadWorkOuts = (includePublic = true) => {
   useFocusEffect(useCallback(() => {
     refresh();
     return () => { generation.current++; };
+  // Re-run the focused load when the session verifies after reconnecting.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refresh, reconnectCount]));
   const addWorkout = async (exercise: any) => {
     setLoading(true);

@@ -50,6 +50,8 @@ const CalendarCard: React.FC<CalendarScreenProps> = ({navigation}) => {
   useFocusEffect(useCallback(() => {
     refresh();
     return () => { loadGeneration.current++; };
+  // Re-run the focused load when the session verifies after reconnecting.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refresh, reconnectCount]));
   useEffect(() => {
     register({id: 'settings-menu', order: 6, onActivate: () => openTab('Profile1', {screen: 'Profile'})}, true);
