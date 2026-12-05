@@ -1,3 +1,4 @@
+import {SafeAreaProvider, initialWindowMetrics} from 'react-native-safe-area-context';
 import {ToastProvider} from './context/ToastContext';
 import React, {useEffect, useState} from 'react';
 import type {PropsWithChildren} from 'react';
@@ -279,6 +280,7 @@ export default function App(): React.JSX.Element {
 
 
   return (
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
     <ToastProvider>
       <UserContextProvider>
         <NowPlayingProvider>
@@ -297,5 +299,6 @@ export default function App(): React.JSX.Element {
         </NowPlayingProvider>
       </UserContextProvider>
     </ToastProvider>
+    </SafeAreaProvider>
   );
 }

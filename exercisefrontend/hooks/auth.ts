@@ -1,6 +1,7 @@
 import {API_URL, apiFetch, readResponse, fetchWithTimeout} from '../services/api';
 import {useState, useEffect, useContext} from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import {clearSession, storeSession} from '../services/api';
+import {startAuthTiming} from '../services/authTiming';
 import {getAuthToken} from '../services/api';
 import {
   RegisterRequest,
@@ -64,8 +65,7 @@ export const useLogout = () => {
   const logout = async () => {
     try {
       setLoading(true);
-      await AsyncStorage.removeItem('access'); // Clear the token from AsyncStorage
-      await AsyncStorage.removeItem('refresh');
+      await clearSession();
       setToken(null);
       setUser(undefined);
       setIsAuthenticated(false);
@@ -138,8 +138,7 @@ export const useRegister = () => {
         throw new Error(data.error || 'Network error');
       }
       if (data.user && data.refresh && data.access) {
-        await AsyncStorage.setItem('access', data.access);
-        await AsyncStorage.setItem('refresh', data.refresh);
+        await storeSession(data.access, data.refresh);
         const token = await getAuthToken();
         if (token) {
           const userData = await getUser(token);
@@ -249,8 +248,7 @@ export const useLogin = () => {
         console.log(data.error || 'There is a network error');
         throw new Error(data.error || 'There is a network error');
       }
-      await AsyncStorage.setItem('access', data.access);
-      await AsyncStorage.setItem('refresh', data.refresh);
+      await storeSession(data.access, data.refresh);
       const token = await getAuthToken()
       if (token) {
         const userData = await getUser(token);
@@ -290,6 +288,7 @@ export const useLogin = () => {
   };
 
   const login = async (identifier: string, password: string) => {
+    const timing = startAuthTiming('sign-in');
     try {
       setLoading(true);
 
@@ -302,16 +301,17 @@ export const useLogin = () => {
       });
 
       const data = await readResponse(response);
-      await AsyncStorage.setItem('access', data.access);
-      await AsyncStorage.setItem('refresh', data.refresh);
+      timing('credentials received');
+      await storeSession(data.access, data.refresh);
+      timing('credentials stored');
       setToken(prev => ({
         ...prev,
         access: data.access,
         refresh: data.refresh,
       }));
-      const token = await getAuthToken();
-      if (token) {
-        const userData = await getUser(token);
+      if (data.access) {
+        const userData = await getUser(data.access);
+        timing('profile loaded');
         setUser(prevUser => ({
           ...userData,
           height:
@@ -339,6 +339,7 @@ export const useLogin = () => {
 
       setLoading(false);
       setIsAuthenticated(true);
+      timing('navigation enabled');
       return true; // Indicate success
     } catch (error: any) {
       console.error('Error:', error.message);

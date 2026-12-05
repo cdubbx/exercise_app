@@ -1,7 +1,7 @@
 import React, {useEffect, useRef} from 'react';
 import {ActivityIndicator, FlatList, ImageBackground, ListRenderItemInfo, ScrollView, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 import {NavigationProp, RouteProp} from '@react-navigation/native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import {useMuscleExercise} from '../hooks/exercises';
 import BodyPartExercise from '../cards/BodyPartExerciseCard';
@@ -22,7 +22,6 @@ const legGroups = [
 export default function BodyPart({route, navigation}: Props) {
   const parts = route.params.bodyParts;
   const title = parts.charAt(0).toUpperCase() + parts.slice(1);
-  const {top} = useSafeAreaInsets();
   const {loading, bodyExercises, loadMoreExercises, loadingMore, error, hasMore, refresh} = useMuscleExercise(parts);
   const tour = useWalkThrough();
   const {register} = tour;
@@ -36,12 +35,18 @@ export default function BodyPart({route, navigation}: Props) {
     }}, true);
   }, [register, bodyExercises]);
 
+  useEffect(() => {
+    if (tour.isRunning && tour.activeStepId === 'individual-bicep' && bodyExercises.length) {
+      exerciseRef.current?.scrollToOffset({offset: 0, animated: false});
+    }
+  }, [tour.isRunning, tour.activeStepId, bodyExercises.length]);
+
   const button = (label: string, onPress: () => void) => <TouchableOpacity accessibilityRole="button" onPress={onPress} style={styles.button}><Text style={styles.buttonText}>{label}</Text></TouchableOpacity>;
   const renderItem = ({item, index}: ListRenderItemInfo<Exercise>) => {
     const card = <View collapsable={false}><TouchableOpacity accessibilityRole="button" accessibilityLabel={`View ${item.name}`} style={styles.row} onPress={() => navigation.navigate('ExerciseCard', {item})}><BodyPartExercise item={item} /></TouchableOpacity></View>;
     return index === 0 ? tour.wrap('individual-bicep', card, {order: 3, placement: 'bottom', showChildInTooltip: false, content: <Text>Tap an exercise to see its instructions and save it.</Text>}) : card;
   };
-  return <View style={[styles.screen, {paddingTop: top}]}>
+  return <SafeAreaView style={styles.screen}>
     <View style={styles.header}>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={styles.back}><Text style={styles.backText}>‹</Text></TouchableOpacity>
       <View style={styles.heading}><Text style={styles.title}>{title}</Text><Text style={styles.subtitle}>{parts === 'legs' ? 'Choose a muscle group' : 'Find an exercise to add to your workouts'}</Text></View>
@@ -59,7 +64,7 @@ export default function BodyPart({route, navigation}: Props) {
       ListEmptyComponent={<View style={styles.message}>{loading ? <><ActivityIndicator color="black" /><Text style={styles.messageText}>Loading exercises…</Text></> : <><Text style={styles.messageTitle}>{error ? 'Couldn’t load exercises' : 'No exercises yet'}</Text><Text style={styles.messageText}>{error ? 'Check your connection and try again.' : 'Try another muscle group or check again later.'}</Text>{button('Try again', refresh)}</>}</View>}
       ListFooterComponent={bodyExercises.length > 0 ? <View style={styles.footer}>{loadingMore ? <ActivityIndicator color="black" /> : error ? <><Text style={styles.messageText}>Couldn’t load more exercises.</Text>{button('Retry loading more', loadMoreExercises)}</> : hasMore ? button('Load more exercises', loadMoreExercises) : <Text style={styles.messageText}>You’ve reached the end</Text>}</View> : null}
     />}
-  </View>;
+  </SafeAreaView>;
 }
 const styles = StyleSheet.create({
   screen: {flex: 1, backgroundColor: '#f2f2f2'},

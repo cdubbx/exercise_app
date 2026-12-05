@@ -1,4 +1,6 @@
+import {SafeAreaView} from 'react-native-safe-area-context';
 import SpotifyPlayer from '../components/SpotifyPlayer';
+import {useSpotify} from '../context/NowPlayContextSpotify';
 import {openTab} from '../services/navigation';
 import {
   StyleSheet,
@@ -6,61 +8,46 @@ import {
   TouchableOpacity,
   View,
   ScrollView,
-  Switch,
   Alert,
+  Linking,
 } from 'react-native';
-import React, {useEffect, useRef, useState} from 'react';
+import React from 'react';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useWalkThrough} from '../utils/TutorialSystemService';
-import {clearTutorialCompleted} from '../utils/tutorialStorage';
+import Svg, {Circle, Path} from 'react-native-svg';
 import AntDesign from 'react-native-vector-icons/AntDesign';
 
 import {HStack, Stack} from '@react-native-material/core';
 import {
   useDeleteProfile,
   useLogout,
-  useUpdateUser,
-  useUserContext,
 } from '../hooks/auth';
 import {NavigationProp} from '@react-navigation/native';
 import {ProfileStackParamList} from '../interfaces/screentypes';
+import {API_URL} from '../services/api';
 
 interface SettingsProp {
   navigation: NavigationProp<ProfileStackParamList, 'Settings'>;
 }
-interface UserPrivacySettings {
-  is_private: boolean | undefined;
-  is_searchable: boolean | undefined;
-}
-
 const Settings: React.FC<SettingsProp> = ({navigation}) => {
-  const {updateUser, isLoading: settingsLoading} = useUpdateUser();
+  const spotifyEnabled = useSpotify()?.enabled === true;
   const {logout} = useLogout();
-  const {user} = useUserContext();
   const {deleteProfile} = useDeleteProfile();
-  const [userInfo, setUserInfo] = useState<UserPrivacySettings>({
-    is_private: user?.is_private,
-    is_searchable: user?.is_searchable,
-  });
   const tour = useWalkThrough();
   const replayTutorial = async () => {
-    await clearTutorialCompleted();
-    await tour.refreshTutorialEnabled?.();
-    openTab('Home1', {screen: 'ExplorePage'});
+    try {
+      await tour.replay();
+      openTab('Home1', {screen: 'ExplorePage'});
+    } catch {
+      Alert.alert('Could not restart tutorial', 'Please try again.');
+    }
   };
 
-  const settingsBusy = useRef(false);
-  const savePrivacy = async (field: keyof UserPrivacySettings, value: boolean) => {
-    if (settingsBusy.current) { return; }
-    settingsBusy.current = true;
-    const previous = userInfo;
-    setUserInfo(current => ({...current, [field]: value}));
-    try { await updateUser({[field]: value}); }
-    catch (error) { setUserInfo(previous); Alert.alert('Could not save settings', error instanceof Error ? error.message : 'Please try again.'); }
-    finally { settingsBusy.current = false; }
+  const openHelpPage = async (page: 'privacy' | 'support') => {
+    try { await Linking.openURL(`${API_URL.replace(/\/api$/, '')}/${page}/`); }
+    catch { Alert.alert('Could not open page', 'Please try again when you have an internet connection.'); }
   };
-
   const handleLogout = async () => {
     await logout();
 
@@ -70,10 +57,8 @@ const Settings: React.FC<SettingsProp> = ({navigation}) => {
     // });;
   };
 
-  useEffect(() => {
-    setUserInfo({is_private: user?.is_private, is_searchable: user?.is_searchable});
-  }, [user?.is_private, user?.is_searchable]);
   return (
+    <SafeAreaView style={styles.screen}>
     <ScrollView contentContainerStyle={styles.container}>
       <HStack style={styles.settingsHeaderStack}>
         <TouchableOpacity
@@ -89,25 +74,17 @@ const Settings: React.FC<SettingsProp> = ({navigation}) => {
       </HStack>
       <Text style={styles.settingsHeader}>Settings</Text>
 
-      <View style={{width: '100%', paddingHorizontal: 20, marginBottom: 16}}><SpotifyPlayer settings /></View>
+      {spotifyEnabled && <View style={{width: '100%', paddingHorizontal: 20, marginBottom: 16}}><SpotifyPlayer settings /></View>}
       <Stack style={styles.toggleVStack}>
-        <TouchableOpacity onPress={replayTutorial}>
-          <HStack style={styles.toggleStack}><Text>Replay Tutorial</Text><Ionicons name="help-circle-outline" size={26} /></HStack>
+        <TouchableOpacity accessibilityRole="link" onPress={() => { void openHelpPage('privacy'); }}>
+          <HStack style={styles.toggleStack}><Text>Privacy policy</Text><Ionicons name="open-outline" size={24} /></HStack>
         </TouchableOpacity>
-        <HStack style={styles.toggleStack}>
-          <Text>Set your profile to private</Text>
-          <Switch
-            disabled={settingsLoading}
-            onValueChange={value => { void savePrivacy('is_private', value); }}
-            value={userInfo.is_private}></Switch>
-        </HStack>
-        <HStack style={styles.toggleStack}>
-          <Text>Make your profile searchable </Text>
-          <Switch
-            disabled={settingsLoading}
-            onValueChange={value => { void savePrivacy('is_searchable', value); }}
-            value={userInfo.is_searchable}></Switch>
-        </HStack>
+        <TouchableOpacity accessibilityRole="link" onPress={() => { void openHelpPage('support'); }}>
+          <HStack style={styles.toggleStack}><Text>Help and support</Text><Ionicons name="open-outline" size={24} /></HStack>
+        </TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Replay Tutorial" onPress={replayTutorial}>
+          <HStack style={styles.toggleStack}><Text style={{color: '#111'}}>Replay Tutorial</Text><Svg width={26} height={26} viewBox="0 0 24 24" accessible={false}><Circle cx={12} cy={12} r={9} fill="none" stroke="#111" strokeWidth={1.8} /><Path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.6-2.5 2-2.5 3.5M12 16v.1" fill="none" stroke="#111" strokeWidth={1.8} strokeLinecap="round" /></Svg></HStack>
+        </TouchableOpacity>
         <HStack style={styles.toggleStack}>
           <Text>Logout</Text>
           <TouchableOpacity
@@ -151,13 +128,15 @@ const Settings: React.FC<SettingsProp> = ({navigation}) => {
         <Text>Upload a work</TouchableOpacity>out</Text>
       </TouchableOpacity> */}
     </ScrollView>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
+  screen: {flex: 1, backgroundColor: '#f2f2f2'},
   container: {
     alignItems: 'center',
-    paddingTop: 60,
+    paddingTop: 12,
     paddingBottom: 100,
   },
   spotifyButton: {

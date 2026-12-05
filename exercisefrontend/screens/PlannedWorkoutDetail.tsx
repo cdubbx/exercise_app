@@ -1,7 +1,8 @@
+import {UserContext} from '../context/UserContext';
 import React from 'react';
 import {Image, ScrollView, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 import {NavigationProp, RouteProp} from '@react-navigation/native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {CalendarParamList} from '../interfaces/screentypes';
 
 type Props = {
@@ -10,7 +11,7 @@ type Props = {
 };
 
 export default function PlannedWorkoutDetail({navigation, route}: Props) {
-  const insets = useSafeAreaInsets();
+  const offline = React.useContext(UserContext)?.offline;
   const workout = route.params.workout;
   const exercise = workout.saved_workout_details?.exercise ?? workout.exercise;
   const image = Array.isArray(exercise?.img_url) ? exercise.img_url[0] : exercise?.img_url;
@@ -18,7 +19,7 @@ export default function PlannedWorkoutDetail({navigation, route}: Props) {
   const muscleText = Array.isArray(muscles) ? muscles.join(', ') : muscles;
 
   return (
-    <View style={[styles.screen, {paddingTop: insets.top}]}>
+    <SafeAreaView style={styles.screen}>
       <View style={styles.header}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back to calendar" onPress={() => navigation.goBack()} style={styles.backButton}>
           <Text style={styles.backText}>‹</Text>
@@ -33,10 +34,10 @@ export default function PlannedWorkoutDetail({navigation, route}: Props) {
           <Text style={styles.eyebrow}>SCHEDULED</Text>
           <Text style={styles.schedule}>{workout.day_of_the_week} · {workout.time_of_day || 'Anytime'}</Text>
         </View>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Edit planned workout"
+        {!offline && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Edit planned workout"
           onPress={() => navigation.navigate('EditPlannedWorkout', {workout})} style={styles.editButton}>
           <Text style={styles.editButtonText}>Edit workout</Text>
-        </TouchableOpacity>
+        </TouchableOpacity>}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Your plan</Text>
           <View style={styles.metrics}>
@@ -51,7 +52,7 @@ export default function PlannedWorkoutDetail({navigation, route}: Props) {
           {!!muscleText && <InfoRow label="Muscles" value={muscleText} />}
         </View>}
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 

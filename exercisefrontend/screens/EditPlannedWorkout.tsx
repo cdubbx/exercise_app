@@ -1,8 +1,9 @@
-import React, {useState} from 'react';
-import {ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View} from 'react-native';
+import React, {useContext, useState} from 'react';
+import {ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View} from 'react-native';
 import {NavigationProp, RouteProp} from '@react-navigation/native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {useUpdatePlannedWorkout} from '../hooks/exercises';
+import {UserContext} from '../context/UserContext';
 import {CalendarParamList} from '../interfaces/screentypes';
 
 interface Props {
@@ -14,6 +15,7 @@ const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
 const times = ['Morning', 'Afternoon', 'Evening', 'Anytime'] as const;
 
 export default function EditPlannedWorkout({navigation, route}: Props) {
+  const offline = useContext(UserContext)?.offline;
   const {workout} = route.params;
   const exercise = workout.saved_workout_details?.exercise ?? workout.exercise;
   const [day, setDay] = useState(workout.day_of_the_week);
@@ -21,9 +23,9 @@ export default function EditPlannedWorkout({navigation, route}: Props) {
   const [sets, setSets] = useState(String(workout.sets ?? 1));
   const [reps, setReps] = useState(String(workout.reps ?? ''));
   const {updatePlannedWorkout, loading} = useUpdatePlannedWorkout();
-  const insets = useSafeAreaInsets();
 
   const save = async () => {
+    if (offline || loading) { return; }
     const parsedSets = Number(sets);
     const parsedReps = Number(reps);
     if (!Number.isInteger(parsedSets) || parsedSets < 1 || parsedSets > 100 || !Number.isInteger(parsedReps) || parsedReps < 1 || parsedReps > 1000) {
@@ -38,13 +40,14 @@ export default function EditPlannedWorkout({navigation, route}: Props) {
     }
   };
 
-  return <View style={[styles.screen, {paddingTop: insets.top + 8}]}>
+  return <SafeAreaView style={[styles.screen, {paddingTop: 8}]}>
     <View style={styles.header}>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cancel editing" onPress={() => navigation.goBack()} style={styles.headerAction}><Text style={styles.cancel}>Cancel</Text></TouchableOpacity>
       <Text accessibilityRole="header" style={styles.headerTitle}>Edit workout</Text>
       <View style={styles.headerAction} />
     </View>
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
       <Text style={styles.name}>{exercise?.name ?? 'Workout'}</Text>
       <Text style={styles.subtitle}>Change when you’ll do it or adjust your target.</Text>
 
@@ -64,11 +67,12 @@ export default function EditPlannedWorkout({navigation, route}: Props) {
         <View style={styles.targetField}><Text style={styles.label}>Sets</Text><TextInput accessibilityLabel="Sets" keyboardType="number-pad" value={sets} onChangeText={setSets} style={styles.input} /></View>
         <View style={styles.targetField}><Text style={styles.label}>Reps</Text><TextInput accessibilityLabel="Reps" keyboardType="number-pad" value={reps} onChangeText={setReps} style={styles.input} /></View>
       </View>
-      <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={save} style={[styles.saveButton, loading && styles.disabled]}>
-        {loading ? <ActivityIndicator color="white" /> : <Text style={styles.saveText}>Save changes</Text>}
+      <TouchableOpacity accessibilityRole="button" disabled={loading || offline} onPress={save} style={[styles.saveButton, (loading || offline) && styles.disabled]}>
+        {loading ? <ActivityIndicator color="white" /> : <Text style={styles.saveText}>{offline ? 'Connect to save changes' : 'Save changes'}</Text>}
       </TouchableOpacity>
     </ScrollView>
-  </View>;
+    </KeyboardAvoidingView>
+  </SafeAreaView>;
 }
 
 const styles = StyleSheet.create({

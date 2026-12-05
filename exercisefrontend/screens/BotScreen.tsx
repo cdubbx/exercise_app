@@ -4,7 +4,7 @@ import {
   StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {RootStackParamList} from '../interfaces/screentypes';
 import {ChatMessage} from '../interfaces/interfaces';
 import {useChat} from '../context/ChatContext';
@@ -30,11 +30,18 @@ const BotScreen: React.FC<Props> = ({navigation}) => {
     const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
     return () => { show.remove(); hide.remove(); };
   }, []);
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!canSend) { return; }
     nearBottom.current = true;
-    sendMessage(input);
-    setInput('');
+    const draft = input;
+    if (await sendMessage(draft)) { setInput(current => current === draft ? '' : current); }
+  };
+  const handleRetry = async () => {
+    nearBottom.current = true;
+    const failedDraft = messages[messages.length - 1]?.content;
+    if (await retryMessage()) {
+      setInput(current => current.trim() === failedDraft ? '' : current);
+    }
   };
   const browseExercises = () => { Keyboard.dismiss(); openTab('Home1', {screen: 'Home'}); };
   const handleBack = () => {
@@ -59,7 +66,7 @@ const BotScreen: React.FC<Props> = ({navigation}) => {
     </View>
   </View>;
 
-  return <View style={[styles.screen, {paddingTop: insets.top}]}>
+  return <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
     <View style={styles.header}>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={handleBack} style={styles.headerButton}>
         <Text style={styles.backIcon}>‹</Text>
@@ -96,7 +103,7 @@ const BotScreen: React.FC<Props> = ({navigation}) => {
           {!!error && <View accessibilityRole="alert" style={styles.errorCard}>
             <Text style={styles.errorTitle}>{error.unavailable ? 'Exercise Bot isn’t available yet' : 'Your question didn’t get a reply'}</Text>
             <Text style={styles.supportingText}>{error.message}</Text>
-            <TouchableOpacity accessibilityRole="button" onPress={error.unavailable ? browseExercises : () => { nearBottom.current = true; retryMessage(); }} style={styles.browseButton}>
+            <TouchableOpacity accessibilityRole="button" onPress={error.unavailable ? browseExercises : handleRetry} style={styles.browseButton}>
               <Text style={styles.browseText}>{error.unavailable ? 'Browse exercises' : 'Try again'}</Text>
             </TouchableOpacity>
           </View>}
@@ -133,7 +140,7 @@ const BotScreen: React.FC<Props> = ({navigation}) => {
         content: <Text>Type a workout question here and press send. You can also browse exercises from this screen.</Text>,
       })}
     </KeyboardAvoidingView>
-  </View>;
+  </SafeAreaView>;
 };
 const styles = StyleSheet.create({
   screen: {flex: 1, backgroundColor: '#f2f2f2'},

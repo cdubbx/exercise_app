@@ -7,10 +7,9 @@ import {
   useState,
 } from 'react';
 import {StepConfig, WalkthroughApi} from '../interfaces/types';
-import Tooltip from 'react-native-walkthrough-tooltip';
-import {WalkThroughContainer} from '../components/WalkThroughContainer';
 import TourStep from '../components/TourStep';
 import {
+  clearTutorialCompleted,
   markTutorialCompleted,
   setTutorialOverride,
   shouldShowTutorial,
@@ -30,6 +29,8 @@ export const WalkthroughProvider: React.FC<WalkthroughContextProps> = ({
   const [orderIds, setOrderIds] = useState<string[]>(['search-bar', 'bicep-step', 'individual-bicep', 'save-button', 'plus-button', 'settings-menu', 'bot-screen-tooltip']);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [index, setIndex] = useState<number>(0);
+  const [registrationVersion, setRegistrationVersion] = useState(0);
+  const [runVersion, setRunVersion] = useState(0);
   const [tutorialEnabled, setTutorialEnabled] = useState<boolean | null>(null);
 
   const refreshTutorialEnabled = useCallback(async () => {
@@ -55,6 +56,15 @@ export const WalkthroughProvider: React.FC<WalkthroughContextProps> = ({
     activatedIdsRef.current.clear();
   }, []);
 
+  const replay = useCallback(async () => {
+    await clearTutorialCompleted();
+    activatedIdsRef.current.clear();
+    setIndex(0);
+    setTutorialEnabled(true);
+    setRunVersion(value => value + 1);
+    setIsRunning(true);
+  }, []);
+
   const complete = useCallback(async () => {
     try {
       await markTutorialCompleted();
@@ -73,7 +83,13 @@ export const WalkthroughProvider: React.FC<WalkthroughContextProps> = ({
     const existing = stepsRef.current.get(step.id);
     stepsRef.current.set(step.id, {...existing, ...step});
 
-    if (isPartial !== true) boundIdsRef.current.add(step.id); // These are the steps that have a React.ReactNode bound to the step config
+    const newlyBound = isPartial !== true && !boundIdsRef.current.has(step.id);
+    if (newlyBound) boundIdsRef.current.add(step.id);
+    if (newlyBound || (step.onActivate && existing?.onActivate !== step.onActivate)) {
+      if (step.onActivate && existing?.onActivate !== step.onActivate) activatedIdsRef.current.delete(step.id);
+      setRegistrationVersion(value => value + 1);
+    }
+
 
     setOrderIds(prev => {
       if (prev.includes(step.id)) return prev; // if it already has the step then we just want to return the prev list of ids.
@@ -89,7 +105,7 @@ export const WalkthroughProvider: React.FC<WalkthroughContextProps> = ({
       if (insertAt === -1) return [...prev, step.id];
       return [...prev.slice(0, insertAt), step.id, ...prev.slice(insertAt)];
     });
-  }, [tutorialEnabled]);
+  }, []);
 
   const start = useCallback(() => {
     if (tutorialEnabled === false) return;
@@ -127,7 +143,7 @@ export const WalkthroughProvider: React.FC<WalkthroughContextProps> = ({
   const back = useCallback(() => {
     activatedIdsRef.current.clear();
     setIndex(i => Math.max(i - 1, 0));
-  }, [orderIds.length]);
+  }, []);
 
   const skip = useCallback(() => { void complete(); }, [complete]);
 
@@ -142,7 +158,7 @@ export const WalkthroughProvider: React.FC<WalkthroughContextProps> = ({
 
     activatedIdsRef.current.add(activeStepId); // Added it the reference so we know if it's activatedIdsRef we know now to call onACtivate again
     step.onActivate();
-  }, [activeStepId, isRunning, tutorialEnabled]);
+  }, [activeStepId, isRunning, tutorialEnabled, registrationVersion, runVersion]);
 
   const wrap = useCallback(
     (id: string, node: React.ReactElement, config: Omit<StepConfig, 'id'>) => {
@@ -159,6 +175,7 @@ export const WalkthroughProvider: React.FC<WalkthroughContextProps> = ({
   const api = useMemo(
     () => ({
       start,
+      replay,
       stop,
       next,
       back,
@@ -181,6 +198,7 @@ export const WalkthroughProvider: React.FC<WalkthroughContextProps> = ({
       next,
       skip,
       start,
+      replay,
       stop,
       wrap,
       register,

@@ -5,7 +5,7 @@ import {SpotifyAction, useSpotify} from '../context/NowPlayContextSpotify';
 
 export default function SpotifyPlayer({settings = false, modal = false}: {settings?: boolean; modal?: boolean}) {
   const spotify = useSpotify();
-  if (!spotify || (!settings && !modal && (!spotify.connected || !spotify.configured || !spotify.showPlayer))) { return null; }
+  if (!spotify || !spotify.enabled || (!settings && !modal && (!spotify.connected || !spotify.configured || !spotify.showPlayer))) { return null; }
   const {player, busy, error, connected, configured} = spotify;
   const openSpotify = async () => {
     try { await Linking.openURL(player?.track?.url || 'https://open.spotify.com'); }

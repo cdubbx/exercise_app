@@ -1,10 +1,10 @@
+import SheetKeyboardAvoidingView from '../components/SheetKeyboardAvoidingView';
 import React, {useEffect, useRef, useState} from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, SafeAreaView,
-  ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  ActivityIndicator, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {MenuView} from '@react-native-menu/menu';
 import {Picker} from '@react-native-picker/picker';
 import {ToastOverlay, useToast} from '../context/ToastContext';
@@ -32,7 +32,6 @@ export default function ProfileScreen({navigation}: Props): React.JSX.Element {
   const showToast = useToast();
   const tour = useWalkThrough();
   const {register} = tour;
-  const insets = useSafeAreaInsets();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<ProfileDraft>(emptyDraft);
   const [feet, setFeet] = useState<number | null>(null);
@@ -79,7 +78,9 @@ export default function ProfileScreen({navigation}: Props): React.JSX.Element {
     if (saveBusy.current || photoBusy.current) { return; }
     saveBusy.current = true;
     try {
-      const message = await updateUser({...draft, username: draft.username.trim(), phone_number: draft.phone_number.trim(),
+      const {image_url, ...fields} = draft;
+      const message = await updateUser({...fields, username: draft.username.trim(), phone_number: draft.phone_number.trim(),
+        ...(image_url !== user?.image_url ? {image_url} : {}),
         ...(heightChanged ? {height: feet === null ? null : Number((feet + inches / 12).toFixed(4))} : {})});
       setEditing(false); editVersion.current++; setFile(null);
       showToast(message || 'Profile updated successfully.');
@@ -100,11 +101,11 @@ export default function ProfileScreen({navigation}: Props): React.JSX.Element {
     <Text style={styles.menuText}>•••</Text>
   </TouchableOpacity></MenuView>;
 
-  return <View style={[styles.screen, {paddingTop: insets.top + 12}]}>
+  return <SafeAreaView style={[styles.screen, {paddingTop: 12}]}>
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
         <Text style={styles.title}>Profile</Text>
-        {tour.wrap('settings-menu', menu, {showChildInTooltip: true, order: 6, placement: 'bottom', topAdjustment: 20, content: <Text>Open this menu to edit your profile, add a workout, or view Settings.</Text>})}
+        {tour.wrap('settings-menu', menu, {showChildInTooltip: false, order: 6, placement: 'bottom', topAdjustment: 20, content: <Text>Open this menu to edit your profile, add a workout, or view Settings.</Text>})}
       </View>
       <View style={styles.identityCard}>
         <View style={styles.identityRow}>
@@ -145,8 +146,9 @@ export default function ProfileScreen({navigation}: Props): React.JSX.Element {
       </View>
     </ScrollView>
     <Modal visible={editing} presentationStyle="pageSheet" onRequestClose={closeEditor}>
-      <SafeAreaView style={styles.screen}>
-        <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <SafeAreaProvider>
+      <SafeAreaView style={[styles.screen, {paddingTop: 12}]}>
+        <SheetKeyboardAvoidingView style={styles.screen}>
           <View style={styles.editorHeader}>
             <TouchableOpacity accessibilityRole="button" disabled={isLoading} onPress={closeEditor} style={styles.cancelButton}><Text style={styles.linkText}>Cancel</Text></TouchableOpacity>
             <Text style={styles.editorTitle}>Edit Profile</Text><View style={styles.headerSpacer} />
@@ -188,11 +190,12 @@ export default function ProfileScreen({navigation}: Props): React.JSX.Element {
           <View style={styles.editorFooter}>
             <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={saveProfile} style={[styles.primaryButton, busy && styles.disabled]}><Text style={styles.primaryLabel}>{isLoading ? 'Saving…' : 'Save Profile'}</Text></TouchableOpacity>
           </View>
-        </KeyboardAvoidingView>
+        </SheetKeyboardAvoidingView>
         <ToastOverlay />
       </SafeAreaView>
+      </SafeAreaProvider>
     </Modal>
-  </View>;
+  </SafeAreaView>;
 }
 const styles = StyleSheet.create({
   screen: {flex: 1, backgroundColor: '#f2f2f2'},

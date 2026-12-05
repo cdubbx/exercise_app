@@ -8,7 +8,7 @@ const mockTour = {register: jest.fn(), stop: jest.fn(), wrap: (_id: string, chil
 jest.mock('../hooks/exercises', () => ({useSaveWorkOuts: () => ({saveWorkouts: mockSave, loading: false}), useSetExercise: () => ({addExercises: mockAdd})}));
 jest.mock('../services/navigation', () => ({openTab: jest.fn()}));
 jest.mock('../utils/TutorialSystemService', () => ({useWalkThrough: () => mockTour}));
-jest.mock('react-native-safe-area-context', () => ({useSafeAreaInsets: () => ({top: 0})}));
+jest.mock('react-native-safe-area-context', () => ({SafeAreaView: jest.requireActual<typeof import('react-native')>('react-native').View, SafeAreaProvider: jest.requireActual<typeof import('react-native')>('react-native').View, useSafeAreaInsets: () => ({top: 0})}));
 let tree: renderer.ReactTestRenderer;
 const exercise = {id: 'curl', name: 'Curl', instructions: ['Stand upright.', 'Lift slowly.']};
 const button = () => tree.root.findAllByType(TouchableOpacity).find(node => node.props.accessibilityLabel === 'Save workout')!;

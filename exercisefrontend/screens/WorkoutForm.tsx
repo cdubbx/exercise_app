@@ -1,7 +1,8 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View} from 'react-native';
+import {ActivityIndicator, Alert, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View} from 'react-native';
+import {StackActions} from '@react-navigation/native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {ProfileStackParamList} from '../interfaces/screentypes';
 import {useFilePicker, useS3Uploader} from '../hooks/social';
 import {useUploadWorkOuts} from '../hooks/exercises';
@@ -20,7 +21,11 @@ export default function WorkoutForm({navigation}: Props) {
   const {pickFile, setFile, error: pickerError} = useFilePicker();
   const {uploadToS3} = useS3Uploader();
   const {addWorkout} = useUploadWorkOuts(false);
-  const insets = useSafeAreaInsets();
+  const close = () => {
+    Keyboard.dismiss();
+    if (navigation.getState().index > 0) { navigation.goBack(); }
+    else { navigation.dispatch(StackActions.popTo('Profile')); }
+  };
   useEffect(() => { const current = generation; return () => { current.current++; }; }, []);
   const upload = async () => {
     if (photoBusy.current || busy.current) { return; }
@@ -46,7 +51,7 @@ export default function WorkoutForm({navigation}: Props) {
       if (version !== generation.current) { return; }
       setFields(initial); setMuscles(''); setPhotos([]); setFile(null);
       Alert.alert('Workout added', message || 'Find your exercise under Your Exercises.');
-      navigation.goBack();
+      close();
     } catch (failure) {
       if (version === generation.current) { Alert.alert('Could not add workout', failure instanceof Error ? failure.message : 'Please try again.'); }
     } finally { if (version === generation.current) { busy.current = false; setSubmitting(false); } }
@@ -56,9 +61,9 @@ export default function WorkoutForm({navigation}: Props) {
     <TextInput accessibilityLabel={label} style={styles.input} secureTextEntry={false} value={fields[key]} editable={!submitting}
       onChangeText={value => setFields(previous => ({...previous, [key]: value}))} placeholder={placeholder} placeholderTextColor="#777" maxLength={key === 'name' ? 255 : 50} />
   </View>;
-  return <View style={[styles.screen, {paddingTop: insets.top + 8}]}>
+  return <SafeAreaView style={[styles.screen, {paddingTop: 8}]}>
     <View style={styles.header}>
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" disabled={submitting} onPress={() => navigation.goBack()} style={styles.backButton}><Text style={styles.back}>‹</Text></TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" disabled={submitting} onPress={close} style={styles.backButton}><Text style={styles.back}>‹</Text></TouchableOpacity>
       <Text style={styles.title}>Add Workout</Text><View style={styles.backButton} />
     </View>
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -92,7 +97,7 @@ export default function WorkoutForm({navigation}: Props) {
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
-  </View>;
+  </SafeAreaView>;
 }
 const styles = StyleSheet.create({
   screen: {flex: 1, backgroundColor: '#f2f2f2'},

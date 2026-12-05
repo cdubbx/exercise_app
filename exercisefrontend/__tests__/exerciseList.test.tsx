@@ -11,7 +11,7 @@ const mockTour = {register: jest.fn(), wrap: (_id: string, child: React.ReactNod
 jest.mock('../hooks/exercises', () => ({useMuscleExercise: () => mockData}));
 jest.mock('../utils/TutorialSystemService', () => ({useWalkThrough: () => mockTour}));
 jest.mock('../services/navigation', () => ({openTab: jest.fn()}));
-jest.mock('react-native-safe-area-context', () => ({useSafeAreaInsets: () => ({top: 0})}));
+jest.mock('react-native-safe-area-context', () => ({SafeAreaView: jest.requireActual<typeof import('react-native')>('react-native').View, SafeAreaProvider: jest.requireActual<typeof import('react-native')>('react-native').View, useSafeAreaInsets: () => ({top: 0})}));
 jest.mock('react-native-linear-gradient', () => require('react-native').View);
 let tree: renderer.ReactTestRenderer;
 function mount(part = 'biceps') { act(() => { tree = renderer.create(<BodyPart route={{params: {bodyParts: part}} as any} navigation={{navigate: mockNavigate, goBack: mockBack} as any} />); }); }

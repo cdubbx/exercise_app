@@ -16,7 +16,7 @@ jest.mock('../hooks/exercises', () => ({
 jest.mock('../utils/TutorialSystemService', () => ({useWalkThrough: () => mockTour}));
 jest.mock('../services/navigation', () => ({openTab: jest.fn()}));
 jest.mock('@react-navigation/native', () => ({useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect])}));
-jest.mock('react-native-safe-area-context', () => ({useSafeAreaInsets: () => ({top: 0, bottom: 0})}));
+jest.mock('react-native-safe-area-context', () => ({SafeAreaView: jest.requireActual<typeof import('react-native')>('react-native').View, SafeAreaProvider: jest.requireActual<typeof import('react-native')>('react-native').View, useSafeAreaInsets: () => ({top: 0, bottom: 0})}));
 
 let tree: renderer.ReactTestRenderer;
 const plan = {id: 1, day_of_the_week: 'Tuesday', sets: 4, reps: 11, saved_workout_details: {exercise: {name: 'Curl', category: 'strength', img_url: []}}};

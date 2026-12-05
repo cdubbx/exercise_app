@@ -1,6 +1,7 @@
 import {afterEach, beforeEach, expect, jest, test} from '@jest/globals';
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
+import {Alert} from 'react-native';
 import {ChatProvider, useChat} from '../context/ChatContext';
 
 const mockFetch = jest.fn<(...args: any[]) => Promise<any>>();
@@ -13,6 +14,7 @@ function Probe() { chat = useChat(); return null; }
 let tree: renderer.ReactTestRenderer;
 beforeEach(() => {
   jest.clearAllMocks(); mockUserId = 'first';
+  jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => buttons?.find(button => button.text === 'Allow and send')?.onPress?.());
   mockFetch.mockResolvedValue({status: 200}); mockRead.mockResolvedValue({gpt_response: 'A reply', exercises: []});
   act(() => { tree = renderer.create(<ChatProvider><Probe /></ChatProvider>); });
 });
@@ -21,8 +23,8 @@ afterEach(() => { act(() => tree.unmount()); });
 test('blank and simultaneous sends cannot create duplicate requests', async () => {
   let resolve!: (data: any) => void;
   mockFetch.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
-  let request!: Promise<void>;
-  act(() => { request = chat.sendMessage('  My workout  '); chat.sendMessage('duplicate'); chat.sendMessage('  '); });
+  let request!: Promise<boolean>;
+  await act(async () => { request = chat.sendMessage('  My workout  '); chat.sendMessage('duplicate'); chat.sendMessage('  '); });
   expect(mockFetch).toHaveBeenCalledTimes(1);
   await act(async () => { resolve({status: 200}); await request; });
   expect(chat.messages.map(message => message.content)).toEqual(['My workout', 'A reply']);
@@ -30,9 +32,9 @@ test('blank and simultaneous sends cannot create duplicate requests', async () =
 });
 test('failed messages can be retried without duplicating the question', async () => {
   mockFetch.mockRejectedValueOnce(new Error('Offline'));
-  await act(async () => { await chat.sendMessage('Help with reps'); });
+  await act(async () => { expect(await chat.sendMessage('Help with reps')).toBe(false); });
   expect(chat.messages).toHaveLength(1); expect(chat.error?.message).toBe('Offline');
-  await act(async () => { await chat.retryMessage(); });
+  await act(async () => { expect(await chat.sendMessage('Help with reps')).toBe(true); });
   expect(chat.messages.map(message => message.role)).toEqual(['user', 'assistant']);
   expect(chat.error).toBeNull();
 });
@@ -54,12 +56,13 @@ test('unavailable service produces an explicit state rather than an assistant an
 test('clearing or changing accounts discards late replies', async () => {
   let resolve!: (data: any) => void;
   mockFetch.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
-  let request!: Promise<void>;
-  act(() => { request = chat.sendMessage('Old question'); chat.clearConversation(); });
+  let request!: Promise<boolean>;
+  await act(async () => { request = chat.sendMessage('Old question'); });
+  act(() => chat.clearConversation());
   await act(async () => { resolve({status: 200}); await request; });
   expect(chat.messages).toEqual([]);
   mockFetch.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
-  act(() => { request = chat.sendMessage('New question'); });
+  await act(async () => { request = chat.sendMessage('New question'); });
   mockUserId = 'second';
   act(() => tree.update(<ChatProvider><Probe /></ChatProvider>));
   await act(async () => { resolve({status: 200}); await request; });
@@ -83,4 +86,28 @@ test('calendar suggestions require a separate authenticated confirmation request
     method: 'POST', body: JSON.stringify({workouts: [{exercise: {id: 'exercise-1', name: 'Biceps curl'}, day: 'Monday', time_of_day: 'Morning', reps: 10, sets: 3}]}),
   }));
   expect(chat.messages[1].calendarActionStatus).toBe('added');
+});
+
+ test('declining AI sharing sends no chat data', async () => {
+  jest.mocked(Alert.alert).mockImplementationOnce((_title, _message, buttons) => buttons?.find(button => button.text === 'Not now')?.onPress?.());
+  await act(async () => { await chat.sendMessage('Private draft'); });
+  expect(mockFetch).not.toHaveBeenCalled(); expect(chat.messages).toEqual([]);
+});
+test('sharing permission covers only the current account and conversation', async () => {
+  await act(async () => { await chat.sendMessage('First question'); await chat.sendMessage('Next question'); });
+  expect(Alert.alert).toHaveBeenCalledTimes(1);
+  act(() => chat.clearConversation());
+  await act(async () => { await chat.sendMessage('New conversation'); });
+  expect(Alert.alert).toHaveBeenCalledTimes(2);
+  mockUserId = 'second'; act(() => tree.update(<ChatProvider><Probe /></ChatProvider>));
+  await act(async () => { await chat.sendMessage('Different account'); });
+  expect(Alert.alert).toHaveBeenCalledTimes(3);
+});
+test('changing accounts while permission is pending sends nothing', async () => {
+  let allow: (() => void) | undefined;
+  jest.mocked(Alert.alert).mockImplementationOnce((_title, _message, buttons) => { allow = buttons?.find(button => button.text === 'Allow and send')?.onPress; });
+  let request!: Promise<boolean>; act(() => { request = chat.sendMessage('Old account draft'); });
+  mockUserId = 'second'; act(() => tree.update(<ChatProvider><Probe /></ChatProvider>));
+  await act(async () => { allow?.(); await request; });
+  expect(mockFetch).not.toHaveBeenCalled();
 });

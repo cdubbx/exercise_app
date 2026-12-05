@@ -16,7 +16,7 @@ jest.mock('../hooks/social', () => ({useFilePicker: () => ({pickFile: mockPick, 
 jest.mock('../context/ToastContext', () => ({useToast: () => mockToast, ToastOverlay: () => null}));
 jest.mock('../services/navigation', () => ({openChat: jest.fn(), openTab: jest.fn()}));
 jest.mock('../utils/TutorialSystemService', () => ({useWalkThrough: () => mockTour}));
-jest.mock('react-native-safe-area-context', () => ({useSafeAreaInsets: () => ({top: 0, bottom: 0})}));
+jest.mock('react-native-safe-area-context', () => ({SafeAreaView: jest.requireActual<typeof import('react-native')>('react-native').View, SafeAreaProvider: jest.requireActual<typeof import('react-native')>('react-native').View, useSafeAreaInsets: () => ({top: 0, bottom: 0})}));
 jest.mock('@react-native-menu/menu', () => ({MenuView: 'Menu'}));
 jest.mock('@react-native-picker/picker', () => ({Picker: Object.assign((props: any) => require('react').createElement('Picker', props, props.children), {Item: 'PickerItem'})}));
 jest.mock('../cards/FetchedExercise', () => ({__esModule: true, default: ({item}: any) => require('react').createElement(require('react-native').Text, null, item.exercise.name)}));
@@ -56,6 +56,15 @@ test('failed save keeps the draft open with meaningful feedback', async () => {
   await press('Edit Profile'); enter('Current weight', '151.5'); await press('Save Profile');
   expect(tree.root.findByType(Modal).props.visible).toBe(true); expect(mockToast).toHaveBeenCalledWith('Offline');
   expect(tree.root.findAllByType(TextInput).find(field => field.props.accessibilityLabel === 'Current weight')!.props.value).toBe('151.5');
+});
+test('unchanged legacy avatar is omitted while a newly uploaded photo is saved', async () => {
+  mockUser.image_url = 'https://images.example/legacy.jpg?signature=current';
+  await press('Edit Profile'); await press('Save Profile');
+  expect(mockUpdate.mock.calls[0][0]).not.toHaveProperty('image_url');
+  mockPick.mockResolvedValueOnce({uri: 'file:///photo.jpg', name: 'photo.jpg', type: 'image/jpeg'});
+  mockUpload.mockResolvedValueOnce('https://images.example/new.jpg?signature=new');
+  await press('Edit Profile'); await press('Change profile photo'); await press('Save Profile');
+  expect(mockUpdate.mock.calls[1][0]).toEqual(expect.objectContaining({image_url: 'https://images.example/new.jpg?signature=new'}));
 });
 test('cancelling photo selection does not upload or modify the draft', async () => {
   await press('Edit Profile'); await press('Change profile photo');

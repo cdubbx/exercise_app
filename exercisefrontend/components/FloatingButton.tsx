@@ -1,13 +1,15 @@
+import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {
   Animated,
   Modal,
   PanResponder,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  ScrollView,
+  useWindowDimensions,
 } from 'react-native';
 import React, {useEffect, useRef} from 'react';
 import {
@@ -18,12 +20,15 @@ import {navigationRef, openChat} from '../services/navigation';
 import {useUserContext} from '../hooks/auth';
 import Svg, {Path} from 'react-native-svg';
 import SpotifyPlayer from './SpotifyPlayer';
+import {useSpotify} from '../context/NowPlayContextSpotify';
 
 const FloatingButton = () => {
+  const spotifyEnabled = useSpotify()?.enabled === true;
   const pan = useRef(new Animated.ValueXY()).current;
   const {moveToBottomRight} = useFloatingButtonActions();
   const state = useFloatingButtonState();
   const {isAuthenticated} = useUserContext();
+  const {width, height} = useWindowDimensions();
   const [routeName, setRouteName] = React.useState<string | undefined>();
   const [showActions, setShowActions] = React.useState(false);
   const [showMusic, setShowMusic] = React.useState(false);
@@ -35,10 +40,12 @@ const FloatingButton = () => {
   }, []);
 
   useEffect(() => {
+    pan.setOffset({x: 0, y: 0});
+    pan.setValue({x: 0, y: 0});
     moveToBottomRight();
-    // Set the starting position once so later renders do not reset drag movement.
+    // Keep the control reachable when the app window changes size or folds.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [width, height]);
   const panResponder = React.useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_evt, gestureState) => Math.abs(gestureState.dx) + Math.abs(gestureState.dy) > 8,
@@ -79,29 +86,35 @@ const FloatingButton = () => {
         </Svg>
       </TouchableOpacity>
       <Modal visible={showActions} transparent animationType="fade" onRequestClose={() => setShowActions(false)}>
-        <Pressable style={styles.scrim} onPress={() => setShowActions(false)}>
-          <Pressable style={styles.actionSheet} onPress={event => event.stopPropagation()}>
+        <SafeAreaProvider>
+        <Pressable accessible={false} style={styles.scrim} onPress={() => setShowActions(false)}>
+          <Pressable accessible={false} onPress={event => event.stopPropagation()}>
+            <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.actionSheet}>
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>Exercise Plus</Text>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close actions" onPress={() => setShowActions(false)}><Text style={styles.close}>Close</Text></TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close actions" style={styles.closeButton} onPress={() => setShowActions(false)}><Text style={styles.close}>Close</Text></TouchableOpacity>
             </View>
             <TouchableOpacity accessibilityRole="button" style={styles.action} onPress={() => { setShowActions(false); openChat(); }}>
               <Text style={styles.actionTitle}>Exercise Bot</Text><Text style={styles.actionDescription}>Ask questions and plan a workout</Text>
             </TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" style={styles.action} onPress={() => { setShowActions(false); setShowMusic(true); }}>
+            {spotifyEnabled && <TouchableOpacity accessibilityRole="button" style={styles.action} onPress={() => { setShowActions(false); setShowMusic(true); }}>
               <Text style={styles.actionTitle}>Music player</Text><Text style={styles.actionDescription}>Connect Spotify or control playback</Text>
-            </TouchableOpacity>
+            </TouchableOpacity>}
+            </SafeAreaView>
           </Pressable>
         </Pressable>
+        </SafeAreaProvider>
       </Modal>
-      <Modal visible={showMusic} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowMusic(false)}>
+      <Modal visible={showMusic && spotifyEnabled} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowMusic(false)}>
+        <SafeAreaProvider>
         <SafeAreaView style={styles.musicSheet}>
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>Music player</Text>
-            <TouchableOpacity accessibilityRole="button" onPress={() => setShowMusic(false)}><Text style={styles.close}>Close</Text></TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close music player" style={styles.closeButton} onPress={() => setShowMusic(false)}><Text style={styles.close}>Close</Text></TouchableOpacity>
           </View>
-          <SpotifyPlayer modal />
+          <ScrollView contentContainerStyle={styles.musicContent}><SpotifyPlayer modal /></ScrollView>
         </SafeAreaView>
+        </SafeAreaProvider>
       </Modal>
     </Animated.View>
   );
@@ -130,10 +143,12 @@ const styles = StyleSheet.create({
     zIndex: 999, // optional but helps ensure it’s on top
   },
   scrim: {flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)'},
-  actionSheet: {backgroundColor: '#f2f2f2', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 34, gap: 12},
+  actionSheet: {backgroundColor: '#f2f2f2', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 20, gap: 12},
   musicSheet: {flex: 1, backgroundColor: '#f2f2f2', paddingHorizontal: 20, paddingTop: 12},
+  musicContent: {paddingBottom: 20},
   sheetHeader: {minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12},
   sheetTitle: {fontSize: 19, fontWeight: '600', color: 'black'},
+  closeButton: {minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end'},
   close: {fontSize: 15, color: '#555'},
   action: {backgroundColor: 'white', borderRadius: 14, padding: 16, gap: 5},
   actionTitle: {fontSize: 16, fontWeight: '600', color: 'black'},

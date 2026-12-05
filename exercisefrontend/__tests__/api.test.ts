@@ -87,3 +87,11 @@ test('non-JSON server failures show a readable message', async () => {
   await expect(readResponse({status: 502, json: async () => { throw new SyntaxError('Unexpected <'); }})).rejects.toThrow('The server returned an unexpected response. Please try again.');
   await expect(readResponse({status: 404, json: async () => { throw new SyntaxError('Unexpected <'); }})).rejects.toThrow('This feature is not available on this server yet.');
 });
+
+test('a temporary refresh response keeps the session credentials', async () => {
+  await AsyncStorage.multiSet([['access', 'old'], ['refresh', 'keep-me']]);
+  fetchMock.mockResolvedValueOnce(response(401, {})).mockResolvedValueOnce(response(503, {}));
+  await expect(apiFetch(`${API_URL}/user/`)).rejects.toThrow('Could not verify your session');
+  expect(await AsyncStorage.getItem('refresh')).toBe('keep-me');
+  expect(await AsyncStorage.getItem('access')).toBe('old');
+});

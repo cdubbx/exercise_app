@@ -9,20 +9,20 @@ const mockTour = {wrap: (_id: string, child: React.ReactNode) => child};
 jest.mock('../context/ChatContext', () => ({useChat: () => mockChat}));
 jest.mock('../services/navigation', () => ({openTab: (...args: any[]) => mockBrowse(...args), closeChat: () => mockNavigate('BottomTabs')}));
 jest.mock('../utils/TutorialSystemService', () => ({useWalkThrough: () => mockTour}));
-jest.mock('react-native-safe-area-context', () => ({useSafeAreaInsets: () => ({top: 0, bottom: 0})}));
+jest.mock('react-native-safe-area-context', () => ({SafeAreaView: jest.requireActual<typeof import('react-native')>('react-native').View, SafeAreaProvider: jest.requireActual<typeof import('react-native')>('react-native').View, useSafeAreaInsets: () => ({top: 0, bottom: 0})}));
 let tree: renderer.ReactTestRenderer;
 const renderScreen = () => <BotScreen navigation={{canGoBack: mockCanGoBack, goBack: mockBack, navigate: mockNavigate} as any} route={{} as any} />;
 const press = (label: string) => act(() => tree.root.findAllByType(TouchableOpacity).find(node => node.props.accessibilityLabel === label || node.findAllByType(Text).some(text => text.props.children === label))!.props.onPress());
 beforeEach(() => {
   jest.useFakeTimers(); jest.clearAllMocks(); jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  mockCanGoBack.mockReturnValue(true);
+  mockCanGoBack.mockReturnValue(true); mockSend.mockReturnValue(Promise.resolve(true));
   mockChat = {messages: [], loading: false, error: null, sendMessage: mockSend, retryMessage: mockRetry, addWorkoutToCalendar: jest.fn(), clearConversation: mockClear};
   act(() => { tree = renderer.create(renderScreen()); });
 });
 afterEach(() => { act(() => { jest.runOnlyPendingTimers(); tree.unmount(); }); jest.useRealTimers(); });
-test('starter questions populate an editable draft and sending clears it', () => {
+test('starter questions populate an editable draft and sending clears it', async () => {
   press('Explain sets and reps'); expect(tree.root.findByType(TextInput).props.value).toBe('Explain sets and reps');
-  expect(mockSend).not.toHaveBeenCalled(); press('Send message');
+  expect(mockSend).not.toHaveBeenCalled(); await press('Send message');
   expect(mockSend).toHaveBeenCalledWith('Explain sets and reps'); expect(tree.root.findByType(TextInput).props.value).toBe('');
 });
 test('blank input and pending replies disable send', () => {
@@ -31,11 +31,11 @@ test('blank input and pending replies disable send', () => {
   act(() => tree.root.findByType(TextInput).props.onChangeText('A question'));
   mockChat.loading = true; act(() => tree.update(renderScreen())); expect(button().props.disabled).toBe(true);
 });
-test('unavailable replies offer browsing and network errors offer retry', () => {
+test('unavailable replies offer browsing and network errors offer retry', async () => {
   mockChat.error = {message: 'Unavailable', unavailable: true}; act(() => tree.update(renderScreen()));
   press('Browse exercises'); expect(mockBrowse).toHaveBeenCalledWith('Home1', {screen: 'Home'});
   mockChat.error = {message: 'Offline', unavailable: false}; act(() => tree.update(renderScreen()));
-  press('Try again'); expect(mockRetry).toHaveBeenCalled();
+  await press('Try again'); expect(mockRetry).toHaveBeenCalled();
 });
 test('clear requires confirmation and response exercises open their detail page', () => {
   const exercise = {id: 'curl', name: 'Curl'};
@@ -60,4 +60,31 @@ test('calendar action shows a confirmation button and requests the add action', 
   act(() => tree.update(renderScreen()));
   press('Add workout plan to calendar');
   expect(mockChat.addWorkoutToCalendar).toHaveBeenCalledWith('assistant-1');
+});
+
+test('declining AI sharing retains the unsent draft', async () => {
+  mockSend.mockReturnValueOnce(Promise.resolve(false));
+  press('Explain sets and reps'); await press('Send message');
+  expect(tree.root.findByType(TextInput).props.value).toBe('Explain sets and reps');
+});
+
+test('failed sends keep the draft and a successful retry preserves new typing', async () => {
+  const change = (text: string) => act(() => tree.root.findByType(TextInput).props.onChangeText(text));
+  change('Original question');
+  mockSend.mockReturnValueOnce(Promise.resolve(false));
+  await press('Send message');
+  expect(tree.root.findByType(TextInput).props.value).toBe('Original question');
+
+  mockChat.messages = [{id: 'failed', role: 'user', content: 'Original question', timestamp: 1}];
+  mockChat.error = {message: 'Offline', unavailable: false};
+  act(() => tree.update(renderScreen()));
+  let finish!: (sent: boolean) => void;
+  mockRetry.mockReturnValueOnce(new Promise<boolean>(resolve => { finish = resolve; }));
+  const button = tree.root.findAllByType(TouchableOpacity).find(node =>
+    node.findAllByType(Text).some(label => label.props.children === 'Try again'));
+  let retry!: Promise<void>;
+  await act(async () => { retry = button!.props.onPress(); });
+  change('New question');
+  await act(async () => { finish(true); await retry; });
+  expect(tree.root.findByType(TextInput).props.value).toBe('New question');
 });

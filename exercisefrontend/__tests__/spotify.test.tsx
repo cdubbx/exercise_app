@@ -23,7 +23,7 @@ beforeEach(() => {
   jest.useFakeTimers(); jest.clearAllMocks(); user = {id: 'one'};
   jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   player = {is_playing: true, device_active: true, track: {name: 'Test track', artists: 'Test artist', image: null, url: 'https://open.spotify.com/track/test'}, disallows: {}};
-  mockFetch.mockImplementation(async (url, options) => ({payload: url.endsWith('connect/') ? {url: 'https://accounts.spotify.com/authorize?state=opaque'} : options.method === 'DELETE' || options.method === 'POST' ? null : url.endsWith('player/') ? player : {configured: true, connected: true}}));
+  mockFetch.mockImplementation(async (url, options) => ({payload: url.endsWith('connect/') ? {url: 'https://accounts.spotify.com/authorize?state=opaque'} : options.method === 'DELETE' || options.method === 'POST' ? null : url.endsWith('player/') ? player : {enabled: true, configured: true, connected: true}}));
 });
 afterEach(() => { if (tree) { act(() => tree.unmount()); } jest.clearAllTimers(); jest.useRealTimers(); jest.restoreAllMocks(); });
 test('connect opens the authorization URL without handling provider tokens in the client', async () => {
@@ -42,7 +42,7 @@ test('Spotify restrictions disable controls while keeping the open Spotify link'
   await press('Open in Spotify ↗'); expect(Linking.openURL).toHaveBeenCalledWith('https://open.spotify.com/track/test');
 });
 test('a player error preserves connection controls and remains retryable', async () => {
-  mockFetch.mockImplementationOnce(async () => ({payload: {configured: true, connected: true}})).mockRejectedValueOnce(new Error('Premium required'));
+  mockFetch.mockImplementationOnce(async () => ({payload: {enabled: true, configured: true, connected: true}})).mockRejectedValueOnce(new Error('Premium required'));
   await mount(); expect(spotify.connected).toBe(true); expect(texts()).toContain('Premium required');
   await press('Try again'); expect(texts()).toContain('Test track'); expect(spotify.error).toBe('');
 });
@@ -55,7 +55,7 @@ test('an old account response cannot restore its player after switching accounts
   mockFetch.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
   await mount(); user = {id: 'two'}; player = {...player, track: {...player.track, name: 'Second account'}};
   await act(async () => tree.update(screen()));
-  await act(async () => { resolve({payload: {configured: true, connected: false}}); });
+  await act(async () => { resolve({payload: {enabled: true, configured: true, connected: false}}); });
   expect(texts()).toContain('Second account'); expect(spotify.connected).toBe(true);
 });
 test('backgrounding stops automatic playback polling', async () => {
@@ -63,4 +63,25 @@ test('backgrounding stops automatic playback polling', async () => {
   await mount(); const calls = mockFetch.mock.calls.length;
   await act(async () => { jest.advanceTimersByTime(60000); }); expect(mockFetch).toHaveBeenCalledTimes(calls);
   AppState.currentState = previous;
+});
+
+test('unapproved accounts see no Spotify UI and cannot invoke provider actions', async () => {
+  mockFetch.mockResolvedValue({payload: {enabled: false, configured: false, connected: false}});
+  await mount();
+  expect(texts()).toBe('');
+  await act(async () => { await spotify.connect(); await spotify.control('play'); });
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+  expect(Linking.openURL).not.toHaveBeenCalled();
+});
+test('missing permission flag fails closed', async () => {
+  mockFetch.mockResolvedValue({payload: {configured: true, connected: true}});
+  await mount();
+  expect(texts()).toBe('');
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+});
+test('revocation hides existing controls on the next refresh', async () => {
+  await mount(); expect(texts()).toContain('Test track');
+  mockFetch.mockResolvedValue({payload: {enabled: false, configured: false, connected: false}});
+  await act(async () => { await spotify.refresh(); });
+  expect(texts()).toBe(''); expect(spotify.enabled).toBe(false);
 });

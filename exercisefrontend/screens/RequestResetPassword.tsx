@@ -1,9 +1,9 @@
+import {SafeAreaView} from 'react-native-safe-area-context';
 import React, {useState} from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   TextInput,

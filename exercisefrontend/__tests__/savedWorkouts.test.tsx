@@ -10,7 +10,7 @@ let mockSaved: any; let mockCustom: any;
 jest.mock('../hooks/exercises', () => ({useFetchedSavedWorkOuts: () => mockSaved, useUploadWorkOuts: () => mockCustom,
   useDeleteWorkout: () => ({deleteSavedWorkout: mockDeleteSaved, deleteUserSavedWorkout: mockDeleteCustom})}));
 jest.mock('../services/navigation', () => ({openTab: (...args: any[]) => mockOpen(...args)}));
-jest.mock('react-native-safe-area-context', () => ({useSafeAreaInsets: () => ({top: 0})}));
+jest.mock('react-native-safe-area-context', () => ({SafeAreaView: jest.requireActual<typeof import('react-native')>('react-native').View, SafeAreaProvider: jest.requireActual<typeof import('react-native')>('react-native').View, useSafeAreaInsets: () => ({top: 0})}));
 let tree: renderer.ReactTestRenderer;
 const screen = () => <SavedWorkouts navigation={{navigate: mockNavigate, goBack: mockBack} as any} />;
 const texts = () => tree.root.findAllByType(Text).map(node => node.props.children).flat().join(' ').replace(/\s+/g, ' ');

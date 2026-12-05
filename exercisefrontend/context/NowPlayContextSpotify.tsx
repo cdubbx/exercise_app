@@ -12,14 +12,14 @@ export interface SpotifyPlayerState {
   disallows: Record<string, boolean>;
 }
 interface SpotifyContextType {
-  connected: boolean; configured: boolean; busy: boolean; error: string;
+  enabled: boolean; connected: boolean; configured: boolean; busy: boolean; error: string;
   showPlayer: boolean; player: SpotifyPlayerState | null;
   refresh: () => Promise<void>; connect: () => Promise<void>; disconnect: () => Promise<void>;
   control: (action: SpotifyAction) => Promise<void>; togglePlayer: () => Promise<void>;
 }
 export const NowPlayingContext = createContext<SpotifyContextType | null>(null);
 export const useSpotify = () => useContext(NowPlayingContext);
-const empty = {connected: false, configured: false, player: null as SpotifyPlayerState | null, error: ''};
+const empty = {enabled: false, connected: false, configured: false, player: null as SpotifyPlayerState | null, error: ''};
 
 export function NowPlayingProvider({children}: {children: React.ReactNode}) {
   const auth = useContext(UserContext);
@@ -38,8 +38,9 @@ export function NowPlayingProvider({children}: {children: React.ReactNode}) {
     const current = version.current;
     try {
       const status = await request();
+      if (current !== version.current || account.current !== accountId) { return; }
       if (current === version.current && account.current === accountId) { setState(previous => ({...previous, ...status, accountId})); }
-      const player = status.configured && status.connected ? await request('player/') : null;
+      const player = status.enabled === true && status.configured && status.connected ? await request('player/') : null;
       if (current === version.current && account.current === accountId) { setState({...status, player, error: '', accountId}); }
     } catch (failure) {
       if (current === version.current && account.current === accountId) { setState(previous => ({...previous, error: failure instanceof Error ? failure.message : 'Could not reach Spotify.', accountId})); }
@@ -62,7 +63,7 @@ export function NowPlayingProvider({children}: {children: React.ReactNode}) {
     return () => { listener.remove(); link.remove(); clearInterval(timer); };
   }, [refresh, showPlayer, state.connected, state.error]);
   const perform = async (work: () => Promise<void>) => {
-    if (!accountId || operation.current) { return; }
+    if (!accountId || state.accountId !== accountId || state.enabled !== true || operation.current) { return; }
     const current = version.current;
     operation.current = true; setBusy(true);
     setState(previous => ({...previous, error: ''}));
@@ -90,6 +91,6 @@ export function NowPlayingProvider({children}: {children: React.ReactNode}) {
     try { await AsyncStorage.setItem(`spotify-player:${accountId}`, next ? 'visible' : 'hidden'); }
     catch { setShowPlayer(!next); }
   };
-  const visible = state.accountId === accountId ? state : empty;
+  const visible = state.accountId === accountId && state.enabled === true ? state : empty;
   return <NowPlayingContext.Provider value={{...visible, busy, showPlayer, refresh, connect, disconnect, control, togglePlayer}}>{children}</NowPlayingContext.Provider>;
 }

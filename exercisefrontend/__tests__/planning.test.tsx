@@ -66,3 +66,6 @@ test('steppers stop at the quantity limits and require a selected day', async ()
   await submit(); expect(mockSave).not.toHaveBeenCalled();
   expect(Alert.alert).toHaveBeenCalledWith('Please select a day of the week.');
 });
+
+jest.mock('react-native-splash-screen', () => ({hide: jest.fn()}));
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));

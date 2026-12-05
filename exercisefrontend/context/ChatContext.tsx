@@ -1,4 +1,5 @@
 import React, {createContext, useContext, useEffect, useRef, useState} from 'react';
+import {Alert} from 'react-native';
 import {API_URL, apiFetch, readResponse} from '../services/api';
 import {useUserContext} from '../hooks/auth';
 import {CalendarWorkoutAction, ChatMessage} from '../interfaces/interfaces';
@@ -8,8 +9,8 @@ interface ChatContextValue {
   messages: ChatMessage[];
   loading: boolean;
   error: ChatError | null;
-  sendMessage: (content: string) => Promise<void>;
-  retryMessage: () => Promise<void>;
+  sendMessage: (content: string) => Promise<boolean>;
+  retryMessage: () => Promise<boolean>;
   addWorkoutToCalendar: (messageId: string) => Promise<void>;
   clearConversation: () => void;
 }
@@ -24,11 +25,13 @@ export const ChatProvider: React.FC<{children: React.ReactNode}> = ({children}) 
   const sequence = useRef(0);
   const failedQuery = useRef('');
   const calendarAdds = useRef(new Set<string>());
+  const sharingAllowed = useRef(false);
   const {user} = useUserContext();
   const clearConversation = () => {
     generation.current++;
     busy.current = false;
     failedQuery.current = '';
+    sharingAllowed.current = false;
     setMessages([]); setError(null); setLoading(false);
   };
   useEffect(() => {
@@ -36,15 +39,28 @@ export const ChatProvider: React.FC<{children: React.ReactNode}> = ({children}) 
     activeGeneration.current++;
     busy.current = false;
     failedQuery.current = '';
+    sharingAllowed.current = false;
     setMessages([]); setError(null); setLoading(false);
     return () => { activeGeneration.current++; };
   }, [user?.id]);
 
   const send = async (content: string, appendUser: boolean) => {
     const query = content.trim();
-    if (busy.current || !query) { return; }
+    if (busy.current || !query) { return false; }
     busy.current = true;
     const version = generation.current;
+    if (!sharingAllowed.current) {
+      const allowed = await new Promise<boolean>(resolve => Alert.alert(
+        'Share this chat with OpenAI?',
+        'Exercise Bot sends your messages and recent chat history, with a pseudonymous account identifier, to OpenAI through the Exercise Plus server to generate replies. Anything personal you type is included. Your profile fields and photo are not added automatically. Avoid sharing sensitive information. Allow sharing for this conversation?',
+        [{text: 'Not now', style: 'cancel', onPress: () => resolve(false)},
+          {text: 'Allow and send', onPress: () => resolve(true)}],
+        {cancelable: true, onDismiss: () => resolve(false)},
+      ));
+      if (version !== generation.current) { return false; }
+      if (!allowed) { busy.current = false; return false; }
+      sharingAllowed.current = true;
+    }
     setError(null); setLoading(true); failedQuery.current = '';
     if (appendUser) {
       setMessages(previous => [...previous, {id: `user-${++sequence.current}`, role: 'user', content: query, timestamp: Date.now()}]);
@@ -60,7 +76,7 @@ export const ChatProvider: React.FC<{children: React.ReactNode}> = ({children}) 
       });
       unavailable = response.status === 503;
       const data = await readResponse(response);
-      if (version !== generation.current) { return; }
+      if (version !== generation.current) { return false; }
       if (typeof data.gpt_response !== 'string' || !data.gpt_response.trim()) {
         throw new Error('No reply came through. Please try again.');
       }
@@ -72,12 +88,14 @@ export const ChatProvider: React.FC<{children: React.ReactNode}> = ({children}) 
         timestamp: Date.now(),
       }]);
     } catch (failure) {
-      if (version !== generation.current) { return; }
+      if (version !== generation.current) { return false; }
       failedQuery.current = query;
       setError({message: failure instanceof Error ? failure.message : 'Could not send your question. Please try again.', unavailable});
+      return false;
     } finally {
       if (version === generation.current) { busy.current = false; setLoading(false); }
     }
+    return true;
   };
   const addWorkoutToCalendar = async (messageId: string) => {
     const message = messages.find(item => item.id === messageId);
@@ -97,7 +115,7 @@ export const ChatProvider: React.FC<{children: React.ReactNode}> = ({children}) 
       calendarAdds.current.delete(messageId);
     }
   };
-  return <ChatContext.Provider value={{messages, loading, error, sendMessage: content => send(content, true), retryMessage: () => send(failedQuery.current, false), addWorkoutToCalendar, clearConversation}}>
+  return <ChatContext.Provider value={{messages, loading, error, sendMessage: content => send(content, content.trim() !== failedQuery.current), retryMessage: () => send(failedQuery.current, false), addWorkoutToCalendar, clearConversation}}>
     {children}
   </ChatContext.Provider>;
 };

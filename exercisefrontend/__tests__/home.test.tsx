@@ -6,13 +6,16 @@ import HomeScreen from '../screens/HomeScreen';
 const mockSearch = jest.fn<(query: string) => Promise<any[]>>();
 const mockNavigate = jest.fn(); const mockOpenTab = jest.fn();
 const mockTour = {register: jest.fn(), start: jest.fn(), next: jest.fn(), isRunning: false, wrap: (_id: string, child: React.ReactNode) => child};
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
+
 jest.mock('../components/SpotifyPlayer', () => () => null);
 jest.mock('../hooks/auth', () => ({useUserContext: () => ({user: {id: 'first', username: 'Review'}})}));
 jest.mock('../hooks/exercises', () => ({useExercises: () => ({searchExercises: mockSearch})}));
 jest.mock('../utils/TutorialSystemService', () => ({useWalkThrough: () => mockTour}));
 jest.mock('../services/navigation', () => ({openTab: (...args: any[]) => mockOpenTab(...args)}));
 jest.mock('@react-navigation/native', () => ({useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect])}));
-jest.mock('react-native-safe-area-context', () => ({useSafeAreaInsets: () => ({top: 0, bottom: 0})}));
+jest.mock('react-native-safe-area-context', () => ({SafeAreaView: jest.requireActual<typeof import('react-native')>('react-native').View, SafeAreaProvider: jest.requireActual<typeof import('react-native')>('react-native').View, useSafeAreaInsets: () => ({top: 0, bottom: 0})}));
 jest.mock('react-native-linear-gradient', () => require('react-native').View);
 jest.mock('react-native-vector-icons/AntDesign', () => 'Icon');
 jest.mock('../cards/BodyPartExerciseCard', () => ({__esModule: true, default: ({item}: any) => require('react').createElement(require('react-native').Text, null, item.name)}));

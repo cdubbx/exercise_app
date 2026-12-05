@@ -1,7 +1,7 @@
 import React, {useRef, useState} from 'react';
 import {ActivityIndicator, Alert, FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 import {NavigationProp} from '@react-navigation/native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {ProfileStackParamList} from '../interfaces/screentypes';
 import {useDeleteWorkout, useFetchedSavedWorkOuts, useUploadWorkOuts} from '../hooks/exercises';
 import {openTab} from '../services/navigation';
@@ -17,8 +17,8 @@ export default function SavedWorkOuts({navigation}: Props) {
   const {deleteSavedWorkout, deleteUserSavedWorkout} = useDeleteWorkout();
   const [removed, setRemoved] = useState<string[]>([]);
   const removing = useRef(new Set<string>());
-  const insets = useSafeAreaInsets();
   const isCustom = kind === 'custom';
+  const offline = saved.offline || custom.offline;
   const loading = isCustom ? custom.isLoading : saved.loading;
   const error = isCustom ? custom.error : saved.error;
   const refresh = isCustom ? custom.refresh : saved.refresh;
@@ -26,12 +26,14 @@ export default function SavedWorkOuts({navigation}: Props) {
   const addExercise = () => openTab('Profile1', {screen: 'AddWorkoutScreen'});
   const browse = () => openTab('Home1', {screen: 'ExplorePage'});
   const remove = async (item: any, listKind: ListKind) => {
+    if (offline) { return; }
     const key = `${listKind}:${item.id}`;
     if (removing.current.has(key)) { return; }
     removing.current.add(key);
     try {
       if (listKind === 'custom') { await deleteUserSavedWorkout(item.id); } else { await deleteSavedWorkout(item.id); }
       setRemoved(previous => [...previous, key]);
+      if (listKind === 'custom') { custom.forget?.(item.id); } else { saved.forget?.(item.id); }
     } catch (failure) {
       Alert.alert('Could not remove workout', failure instanceof Error ? failure.message : 'Please try again.');
     } finally { removing.current.delete(key); }
@@ -44,7 +46,7 @@ export default function SavedWorkOuts({navigation}: Props) {
         {text: isCustom ? 'Delete' : 'Remove', style: 'destructive', onPress: () => remove(item, kind)},
       ]);
   };
-  return <View style={[styles.screen, {paddingTop: insets.top + 8}]}>
+  return <SafeAreaView style={[styles.screen, {paddingTop: 8}]}>
     <View style={styles.header}>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={() => navigation.goBack()} style={styles.headerButton}><Text style={styles.back}>‹</Text></TouchableOpacity>
       <Text style={styles.title}>Saved Workouts</Text>
@@ -59,8 +61,9 @@ export default function SavedWorkOuts({navigation}: Props) {
     </View>
     <View style={styles.listHeading}>
       <Text style={styles.hint}>{loading ? 'Loading…' : `${workouts.length} ${workouts.length === 1 ? 'exercise' : 'exercises'}`}</Text>
-      {isCustom && <TouchableOpacity accessibilityRole="button" onPress={addExercise} style={styles.addLink}><Text style={styles.linkText}>+ Add exercise</Text></TouchableOpacity>}
+      {!offline && isCustom && <TouchableOpacity accessibilityRole="button" onPress={addExercise} style={styles.addLink}><Text style={styles.linkText}>+ Add exercise</Text></TouchableOpacity>}
     </View>
+    {offline && <Text style={[styles.hint, styles.content, {paddingBottom: 8}]}>Connect to make changes.</Text>}
     <FlatList data={workouts} keyExtractor={item => String(item.id)} contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={loading && workouts.length > 0} onRefresh={refresh} tintColor="black" />}
       ListHeaderComponent={!!error ? <View accessibilityRole="alert" style={styles.message}>
@@ -70,22 +73,22 @@ export default function SavedWorkOuts({navigation}: Props) {
       ListEmptyComponent={error ? null : loading ? <View style={styles.loading}><ActivityIndicator color="black" /><Text style={styles.hint}>Loading exercises…</Text></View> : <View style={styles.message}>
         <Text style={styles.messageTitle}>{isCustom ? 'No exercises added yet' : 'No saved workouts yet'}</Text>
         <Text style={styles.hint}>{isCustom ? 'Add your own exercise, then plan its sets and reps.' : 'Save an exercise from Home, then add it to your plan here.'}</Text>
-        <TouchableOpacity accessibilityRole="button" onPress={isCustom ? addExercise : browse} style={styles.action}>
+        {!offline && <TouchableOpacity accessibilityRole="button" onPress={isCustom ? addExercise : browse} style={styles.action}>
           <Text style={styles.actionText}>{isCustom ? 'Add exercise' : 'Browse exercises'}</Text>
-        </TouchableOpacity>
+        </TouchableOpacity>}
       </View>}
-      ListFooterComponent={workouts.length > 0 ? <Text style={styles.footer}>Tap an exercise to choose a day, sets, and reps.</Text> : null}
+      ListFooterComponent={!offline && workouts.length > 0 ? <Text style={styles.footer}>Tap an exercise to choose a day, sets, and reps.</Text> : null}
       renderItem={({item}) => <View style={styles.workout}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Plan ${item.exercise?.name || item.name || 'workout'}`}
-          onPress={() => navigation.navigate('SavedExercises', {exercise: item.exercise || item})} onLongPress={() => confirmRemove(item)} style={styles.workoutBody}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${offline ? 'View' : 'Plan'} ${item.exercise?.name || item.name || 'workout'}`}
+          onPress={() => navigation.navigate('SavedExercises', {exercise: item.exercise || item})} onLongPress={offline ? undefined : () => confirmRemove(item)} style={styles.workoutBody}>
           <FetchedExercise item={item} showChevron={false} />
         </TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Options for ${item.exercise?.name || item.name || 'workout'}`} onPress={() => confirmRemove(item)} style={styles.options}>
+        {!offline && <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Options for ${item.exercise?.name || item.name || 'workout'}`} onPress={() => confirmRemove(item)} style={styles.options}>
           <Text style={styles.optionsText}>•••</Text>
-        </TouchableOpacity>
+        </TouchableOpacity>}
       </View>}
     />
-  </View>;
+  </SafeAreaView>;
 }
 const styles = StyleSheet.create({
   screen: {flex: 1, backgroundColor: '#f2f2f2'},

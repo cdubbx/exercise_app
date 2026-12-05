@@ -1,11 +1,11 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator, ImageBackground, Keyboard, ScrollView, StyleSheet,
   Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import AntDesign from 'react-native-vector-icons/AntDesign';
 import {useUserContext} from '../hooks/auth';
@@ -32,7 +32,7 @@ export default function HomeScreen({navigation}: Props): React.JSX.Element {
   const {searchExercises} = useExercises();
   const tour = useWalkThrough();
   const {register, start, isRunning} = tour;
-  const insets = useSafeAreaInsets();
+  const scrollRef = useRef<ScrollView>(null);
   const [search, setSearch] = useState('');
   const [results, setResults] = useState<Exercise[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -42,6 +42,11 @@ export default function HomeScreen({navigation}: Props): React.JSX.Element {
   const searching = query.length >= 3;
 
   useFocusEffect(useCallback(() => { if (!isRunning) { start(); } }, [start, isRunning]));
+  useEffect(() => {
+    if (isRunning && ['search-bar', 'bicep-step'].includes(tour.activeStepId ?? '')) {
+      setSearch(''); Keyboard.dismiss(); scrollRef.current?.scrollTo({y: 0, animated: false});
+    }
+  }, [isRunning, tour.activeStepId]);
   useEffect(() => {
     register({id: 'search-bar', order: 1, onActivate: () => openTab('Home1', {screen: 'ExplorePage'})}, true);
     register({id: 'bicep-step', order: 2, onActivate: () => openTab('Home1', {screen: 'ExplorePage'})}, true);
@@ -73,8 +78,8 @@ export default function HomeScreen({navigation}: Props): React.JSX.Element {
     </TouchableOpacity>}
   </View>;
 
-  return <View style={[styles.screen, {paddingTop: insets.top + 12}]}>
-    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
+  return <SafeAreaView style={[styles.screen, {paddingTop: 12}]}>
+    <ScrollView ref={scrollRef} automaticallyAdjustKeyboardInsets contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
         <View style={styles.heading}>
           <Text style={styles.title}>Home</Text><Text style={styles.subtitle}>What would you like to train?</Text>
@@ -83,7 +88,7 @@ export default function HomeScreen({navigation}: Props): React.JSX.Element {
           <Avatar size={{height: 44, width: 44}} imageUrl={user?.image_url} />
         </TouchableOpacity>
       </View>
-      {tour.wrap('search-bar', searchBar, {order: 1, placement: 'bottom', showChildInTooltip: true, content: <Text>Search for an exercise or body part here.</Text>})}
+      {tour.wrap('search-bar', searchBar, {order: 1, placement: 'bottom', showChildInTooltip: false, content: <Text>Search for an exercise or body part here.</Text>})}
       {query.length > 0 && !searching && <Text style={styles.hint}>Type at least 3 characters to search.</Text>}
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>{searching ? 'Search results' : 'Browse by body part'}</Text>
@@ -115,11 +120,11 @@ export default function HomeScreen({navigation}: Props): React.JSX.Element {
               </View>
             </ImageBackground>
           </TouchableOpacity>;
-          return <View key={part.muscle}>{index === 0 ? tour.wrap('bicep-step', card, {order: 2, placement: 'bottom', showChildInTooltip: true, closeOnChildInteraction: true, content: <Text>Tap a body part to browse exercises.</Text>}) : card}</View>;
+          return <View key={part.muscle}>{index === 0 ? tour.wrap('bicep-step', card, {order: 2, placement: 'bottom', showChildInTooltip: false, closeOnChildInteraction: false, content: <Text>Browse exercises by body part here. Select Next to continue.</Text>}) : card}</View>;
         })}
       </View>}
     </ScrollView>
-  </View>;
+  </SafeAreaView>;
 }
 const styles = StyleSheet.create({
   screen: {flex: 1, backgroundColor: '#f2f2f2'},

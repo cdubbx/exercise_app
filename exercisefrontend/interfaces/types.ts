@@ -153,6 +153,8 @@ export type StepConfig = {
 export type WalkthroughApi = {
    /** Start the walkthrough sequence. */
    start: () => void;
+   /** Explicitly reset completion and restart at the first step. */
+   replay: () => Promise<void>;
    /** Stop and reset the walkthrough. */
    stop: () => void;
    /** Advance to the next configured step. */

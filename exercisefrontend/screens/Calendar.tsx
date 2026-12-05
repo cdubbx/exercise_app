@@ -4,7 +4,7 @@ import {
   TouchableOpacity, View,
 } from 'react-native';
 import {NavigationProp, useFocusEffect} from '@react-navigation/native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {openTab} from '../services/navigation';
 import {useDeleteWorkout, useFetchedPlanedWorkouts} from '../hooks/exercises';
 import {PlannedWorkout} from '../interfaces/interfaces';
@@ -20,13 +20,13 @@ interface CalendarScreenProps {
 
 const CalendarCard: React.FC<CalendarScreenProps> = ({navigation}) => {
   const [selectedDay, setSelectedDay] = useState(() => days[(new Date().getDay() + 6) % 7]);
-  const [workouts, setWorkouts] = useState<PlannedWorkout[] | null>(null);
+  const [loaded, setLoaded] = useState<{key?: string; data: PlannedWorkout[]}>();
   const [fetchError, setFetchError] = useState('');
   const loadGeneration = useRef(0);
   const deleting = useRef(new Set<number>());
-  const {loading, fetchPlannedWorkouts} = useFetchedPlanedWorkouts();
+  const {loading, fetchPlannedWorkouts, cached, remember, key, reconnectCount, offline} = useFetchedPlanedWorkouts();
+  const workouts = loaded && loaded.key === key ? loaded.data : cached ?? null;
   const {deletePlannedWorkout} = useDeleteWorkout();
-  const insets = useSafeAreaInsets();
   const tour = useWalkThrough();
   const {register} = tour;
   const dailyWorkouts = useMemo(() => (workouts ?? []).filter(workout => workout.day_of_the_week === selectedDay), [workouts, selectedDay]);
@@ -42,25 +42,27 @@ const CalendarCard: React.FC<CalendarScreenProps> = ({navigation}) => {
     setFetchError('');
     try {
       const data = await fetchPlannedWorkouts();
-      if (generation === loadGeneration.current) { setWorkouts(data); }
+      if (generation === loadGeneration.current) { setLoaded({key, data}); remember?.(data); }
     } catch (error) {
       if (generation === loadGeneration.current) { setFetchError(error instanceof Error ? error.message : 'Please try again.'); }
     }
-  }, [fetchPlannedWorkouts]);
+  }, [fetchPlannedWorkouts, key, remember]);
   useFocusEffect(useCallback(() => {
     refresh();
     return () => { loadGeneration.current++; };
-  }, [refresh]));
+  }, [refresh, reconnectCount]));
   useEffect(() => {
     register({id: 'settings-menu', order: 6, onActivate: () => openTab('Profile1', {screen: 'Profile'})}, true);
   }, [register]);
 
   const removeWorkout = async (id: number) => {
-    if (deleting.current.has(id)) { return; }
+    if (offline || deleting.current.has(id)) { return; }
     deleting.current.add(id);
     try {
       await deletePlannedWorkout(id);
-      setWorkouts(previous => previous?.filter(workout => workout.id !== id) ?? null);
+      const remaining = (workouts ?? []).filter(workout => workout.id !== id);
+      setLoaded({key, data: remaining});
+      remember?.(remaining);
     } catch (error) {
       Alert.alert('Could not remove workout', error instanceof Error ? error.message : 'Please try again.');
     } finally { deleting.current.delete(id); }
@@ -79,7 +81,7 @@ const CalendarCard: React.FC<CalendarScreenProps> = ({navigation}) => {
     </TouchableOpacity>
   );
   return (
-    <View style={[styles.screen, {paddingTop: insets.top + 12}]}>
+    <SafeAreaView style={[styles.screen, {paddingTop: 12}]}>
       <SectionList
         sections={sections}
         keyExtractor={item => String(item.id)}
@@ -89,7 +91,7 @@ const CalendarCard: React.FC<CalendarScreenProps> = ({navigation}) => {
         ListHeaderComponent={<View>
           <View style={styles.header}>
             <Text style={styles.title}>Calendar</Text>
-            {tour.wrap('plus-button', addButton, {
+            {!offline && tour.wrap('plus-button', addButton, {
               order: 5, placement: 'bottom', topAdjustment: 20,
               content: <Text>Press Add workout to access your saved workouts.</Text>, showChildInTooltip: false,
             })}
@@ -108,6 +110,7 @@ const CalendarCard: React.FC<CalendarScreenProps> = ({navigation}) => {
             <Text style={styles.sectionTitle}>{selectedDay}</Text>
             {workouts !== null && <Text style={styles.count}>{dailyWorkouts.length} {dailyWorkouts.length === 1 ? 'workout' : 'workouts'}</Text>}
           </View>
+          {offline && workouts !== null && <Text style={styles.supportingText}>Showing your saved plan. Connect to make changes.</Text>}
           {!!fetchError && <View accessibilityRole="alert" style={styles.messageCard}>
             <Text style={styles.messageTitle}>Could not refresh your plan</Text>
             <Text style={styles.supportingText}>{fetchError}</Text>
@@ -119,29 +122,29 @@ const CalendarCard: React.FC<CalendarScreenProps> = ({navigation}) => {
         </View> : <View style={styles.messageCard}>
           <Text style={styles.messageTitle}>Nothing planned for {selectedDay}</Text>
           <Text style={styles.supportingText}>Choose a saved exercise to build your plan.</Text>
-          <TouchableOpacity accessibilityRole="button" onPress={addWorkout} style={styles.emptyAction}>
+          {!offline && <TouchableOpacity accessibilityRole="button" onPress={addWorkout} style={styles.emptyAction}>
             <Text style={styles.addLabel}>Add workout</Text>
-          </TouchableOpacity>
+          </TouchableOpacity>}
         </View>}
-        ListFooterComponent={dailyWorkouts.length > 0 ? <Text style={styles.footerHint}>Use ••• or hold a workout to remove it from your plan.</Text> : null}
+        ListFooterComponent={!offline && dailyWorkouts.length > 0 ? <Text style={styles.footerHint}>Use ••• or hold a workout to remove it from your plan.</Text> : null}
         renderSectionHeader={({section}) => <View style={styles.timeHeading}><Text style={styles.timeTitle}>{section.title}</Text><View style={styles.timeRule} /></View>}
         renderItem={({item}) => <View style={styles.workoutCard}>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel={`View ${item.saved_workout_details?.exercise?.name ?? item.exercise?.name ?? 'workout'} details`}
             accessibilityHint="Opens workout details" onPress={() => navigation.navigate('PlannedWorkoutDetail', {workout: item})}
-            onLongPress={() => confirmDelete(item)} style={styles.workoutContent}>
+            onLongPress={offline ? undefined : () => confirmDelete(item)} style={styles.workoutContent}>
             <PlannedExercise item={item} />
           </TouchableOpacity>
-          <View style={styles.workoutActions}>
+          {!offline && <View style={styles.workoutActions}>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Edit ${item.saved_workout_details?.exercise?.name ?? item.exercise?.name ?? 'workout'}`}
               onPress={() => navigation.navigate('EditPlannedWorkout', {workout: item})} style={styles.actionButton}>
               <Text style={styles.actionText}>Edit</Text>
             </TouchableOpacity>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Options for ${item.saved_workout_details?.exercise?.name ?? item.exercise?.name ?? 'workout'}`}
               onPress={() => confirmDelete(item)} style={styles.menuButton}><Text style={styles.menuText}>•••</Text></TouchableOpacity>
-          </View>
+          </View>}
         </View>}
       />
-    </View>
+    </SafeAreaView>
   );
 };
 

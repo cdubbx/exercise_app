@@ -46,3 +46,26 @@ test('muscle refresh ignores an older page and allows another load after failure
   await act(async () => { muscle.loadMoreExercises(); });
   expect(muscle.bodyExercises).toEqual([{id: 'fresh'}, {id: 'second'}]); expect(muscle.error).toBeNull(); expect(muscle.hasMore).toBe(false);
 });
+
+jest.mock('react-native-splash-screen', () => ({hide: jest.fn()}));
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
+
+test('cached workouts survive a failed refresh, update on reconnect, and do not cross accounts', async () => {
+  const {UserContext} = require('../context/UserContext');
+  const {workoutCacheKey, writeWorkoutCache} = require('../services/workoutCache');
+  const firstKey = workoutCacheKey('first', 'saved');
+  await writeWorkoutCache(firstKey, [{id: 'cached'}]);
+  let value = {user: {id: 'first'}, isAuthenticated: true, offline: true, reconnectCount: 0};
+  const render = () => <UserContext.Provider value={value}><Saved /></UserContext.Provider>;
+  mockFetch.mockRejectedValue(new Error('Offline'));
+  await act(async () => { tree = renderer.create(render()); });
+  expect(saved.fetchedExercises).toEqual([{id: 'cached'}]);
+  mockFetch.mockResolvedValue({payload: [{id: 'fresh'}]});
+  value = {...value, offline: false, reconnectCount: 1};
+  await act(async () => { tree.update(render()); });
+  expect(saved.fetchedExercises).toEqual([{id: 'fresh'}]);
+  mockFetch.mockRejectedValue(new Error('Offline'));
+  value = {...value, user: {id: 'second'}, offline: true};
+  await act(async () => { tree.update(render()); });
+  expect(saved.fetchedExercises).toEqual([]);
+});

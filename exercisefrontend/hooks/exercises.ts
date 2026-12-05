@@ -1,8 +1,10 @@
 import {useState, useEffect, useContext, useRef, useCallback} from 'react';
 import {useFocusEffect} from '@react-navigation/native';
-import {Exercise} from '../interfaces/interfaces';
+import {Exercise, PlannedWorkout} from '../interfaces/interfaces';
 import {ExerciseContext} from '../context/ExerciseContext';
 import {API_URL, apiFetch, readResponse} from '../services/api';
+import {UserContext} from '../context/UserContext';
+import {readWorkoutCache, workoutCacheKey, writeWorkoutCache} from '../services/workoutCache';
 import {useChat} from '../context/ChatContext';
 
 async function request(path: string, method = 'GET', body?: unknown) {
@@ -107,36 +109,76 @@ export const useUpdatePlannedWorkout = () => {
   return {updatePlannedWorkout, loading};
 };
 
+function useWorkoutCache<T>(collection: string) {
+  const session = useContext(UserContext);
+  const account = session?.user?.id;
+  const key = account && session?.isAuthenticated ? workoutCacheKey(account, collection) : undefined;
+  const [snapshot, setSnapshot] = useState<{key: string; data: T[]}>();
+  useEffect(() => {
+    if (!key) { return; }
+    let active = true;
+    void readWorkoutCache<T>(key).then(data => {
+      if (active && data) { setSnapshot(previous => previous?.key === key ? previous : {key, data}); }
+    });
+    return () => { active = false; };
+  }, [key]);
+  const remember = useCallback((data: T[]) => {
+    if (key && Array.isArray(data)) {
+      setSnapshot({key, data});
+      void writeWorkoutCache(key, data);
+    }
+  }, [key]);
+  return {
+    key, remember, cached: key && snapshot?.key === key ? snapshot.data : null,
+    reconnectCount: session?.reconnectCount, offline: session?.offline,
+  };
+}
+
 export const useFetchedSavedWorkOuts = () => {
   const [loading, setLoading] = useState(true);
-  const [fetchedExercises, setFetchedExercises] = useState<any[]>([]);
+  const [fetched, setFetched] = useState<{key?: string; data: any[]}>();
   const [error, setError] = useState('');
+  const {key, cached, remember, reconnectCount, offline} = useWorkoutCache<any>('saved');
   const generation = useRef(0);
   const refresh = useCallback(async () => {
     const version = ++generation.current;
     setLoading(true); setError('');
     try {
       const data = await request('userSavedWorkouts/');
-      if (version === generation.current) { setFetchedExercises(data); }
+      if (!Array.isArray(data)) { throw new Error('Could not load saved workouts.'); }
+      if (version === generation.current) { setFetched({key, data}); remember(data); }
     } catch (failure) {
       if (version === generation.current) { setError(failure instanceof Error ? failure.message : 'Please try again.'); }
     } finally { if (version === generation.current) { setLoading(false); } }
-  }, []);
+  }, [key, remember]);
   useFocusEffect(useCallback(() => {
     refresh();
     return () => { generation.current++; };
-  }, [refresh]));
-  return {fetchedExercises, loading, error, refresh};
+  }, [refresh, reconnectCount]));
+  const data = fetched && fetched.key === key ? fetched.data : cached;
+  const forget = (id: unknown) => {
+    const remaining = (data ?? []).filter(item => item.id !== id);
+    generation.current++;
+    setFetched({key, data: remaining});
+    setLoading(false);
+    remember(remaining);
+  };
+  return {fetchedExercises: data ?? [], loading: loading && !data, error, refresh, offline, forget};
 };
 
 export const useFetchedPlanedWorkouts = () => {
   const [loading, setLoading] = useState(false);
+  const {cached, remember, key, reconnectCount, offline} = useWorkoutCache<PlannedWorkout>('planned');
   const fetchPlannedWorkouts = useCallback(async () => {
     setLoading(true);
-    try { return await request('plannedWorkouts/'); }
+    try {
+      const data = await request('plannedWorkouts/');
+      if (!Array.isArray(data)) { throw new Error('Could not load planned workouts.'); }
+      return data;
+    }
     finally { setLoading(false); }
   }, []);
-  return {loading, fetchPlannedWorkouts};
+  return {loading, fetchPlannedWorkouts, cached, remember, key, reconnectCount, offline};
 };
 
 export const useSetExercise = () => {
@@ -147,7 +189,8 @@ export const useSetExercise = () => {
 
 export const useUploadWorkOuts = (includePublic = true) => {
   const [isLoading, setLoading] = useState(true);
-  const [userWorkouts, setUserWorkouts] = useState<any[]>([]);
+  const [owned, setOwned] = useState<{key?: string; data: any[]}>();
+  const {key, cached, remember, offline, reconnectCount} = useWorkoutCache<any>('custom');
   const [publicWorkouts, setPublicWorkouts] = useState<any[]>([]);
   const [error, setError] = useState('');
   const generation = useRef(0);
@@ -165,21 +208,29 @@ export const useUploadWorkOuts = (includePublic = true) => {
     };
     try {
       const [own, shared] = await Promise.all([loadAll('user-upload-workouts/'), includePublic ? loadAll('user-upload-workouts/?is_public=true') : Promise.resolve([])]);
-      if (version === generation.current) { setUserWorkouts(own); setPublicWorkouts(shared); }
+      if (version === generation.current) { setOwned({key, data: own}); remember(own); setPublicWorkouts(shared); }
     } catch (failure) {
       if (version === generation.current) { setError(failure instanceof Error ? failure.message : 'Please try again.'); }
     } finally { if (version === generation.current) { setLoading(false); } }
-  }, [includePublic]);
+  }, [includePublic, key, remember]);
   useFocusEffect(useCallback(() => {
     refresh();
     return () => { generation.current++; };
-  }, [refresh]));
+  }, [refresh, reconnectCount]));
   const addWorkout = async (exercise: any) => {
     setLoading(true);
     try { return (await request('user-upload-workout/', 'POST', exercise)).message; }
     finally { setLoading(false); }
   };
-  return {addWorkout, isLoading, userWorkouts, publicWorkouts, error, refresh};
+  const userWorkouts = owned && owned.key === key ? owned.data : cached;
+  const forget = (id: unknown) => {
+    const remaining = (userWorkouts ?? []).filter(item => item.id !== id);
+    generation.current++;
+    setOwned({key, data: remaining});
+    setLoading(false);
+    remember(remaining);
+  };
+  return {addWorkout, isLoading, userWorkouts: userWorkouts ?? [], publicWorkouts, error, refresh, offline, forget};
 };
 
 export const useDeleteWorkout = () => {

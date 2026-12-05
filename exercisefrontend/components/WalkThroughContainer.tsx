@@ -1,4 +1,4 @@
-import {StyleSheet, Text, TouchableOpacity, View, useWindowDimensions} from 'react-native';
+import {StyleSheet, Text, TextProps, TouchableOpacity, View, useWindowDimensions} from 'react-native';
 import React from 'react';
 
 interface WalkThroughContainerProps {
@@ -15,8 +15,10 @@ interface WalkThroughContainerProps {
 export const WalkThroughContainer = (props: WalkThroughContainerProps) => {
   const {content, index, total, onNext, onBack, onSkip, onClose, isLast} = props;
   const {width} = useWindowDimensions();
-  const cardWidth = Math.min(340, Math.max(260, width - 32));
+  const cardWidth = Math.min(340, Math.max(260, width - 56));
   const canGoBack = index > 0;
+  const readableContent = React.isValidElement<TextProps>(content) && content.type === Text
+    ? React.cloneElement(content, {style: [styles.contentText, content.props.style]}) : content;
 
   return (
     <View style={[styles.containerStyle, {width: cardWidth}]}>
@@ -24,7 +26,7 @@ export const WalkThroughContainer = (props: WalkThroughContainerProps) => {
         {typeof content === 'string' ? (
           <Text style={styles.contentText}>{content}</Text>
         ) : (
-          content
+          readableContent
         )}
       </View>
       <Text style={styles.paginatorText}>
@@ -32,6 +34,7 @@ export const WalkThroughContainer = (props: WalkThroughContainerProps) => {
       </Text>
       <View style={styles.buttonRow}>
         <TouchableOpacity
+          accessibilityRole="button"
           style={styles.secondaryButton}
           disabled={!canGoBack}
           onPress={onBack}>
@@ -40,11 +43,12 @@ export const WalkThroughContainer = (props: WalkThroughContainerProps) => {
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.secondaryButton} onPress={onSkip}>
+        <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={onSkip}>
           <Text style={styles.secondaryButtonText}>Skip</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
+          accessibilityRole="button"
           style={styles.primaryButton}
           onPress={isLast ? onClose : onNext}>
           <Text style={styles.primaryButtonText}>{isLast ? 'Done' : 'Next'}</Text>

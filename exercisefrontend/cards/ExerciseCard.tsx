@@ -1,7 +1,7 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 import {NavigationProp, RouteProp} from '@react-navigation/native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {useSaveWorkOuts, useSetExercise} from '../hooks/exercises';
 import {HomeStackParamList} from '../interfaces/screentypes';
 import {useWalkThrough} from '../utils/TutorialSystemService';
@@ -21,9 +21,11 @@ export default function ExerciseCard({route, navigation}: Props) {
   const [saved, setSaved] = useState(false);
   const busy = useRef(false);
   const generation = useRef(0);
+  const scrollRef = useRef<ScrollView>(null);
   const tour = useWalkThrough();
+  const revealSave = useCallback(() => { if (tour.isRunning && tour.activeStepId === 'save-button') scrollRef.current?.scrollToEnd({animated: false}); }, [tour.isRunning, tour.activeStepId]);
+  useEffect(() => { revealSave(); }, [revealSave]);
   const {register} = tour;
-  const insets = useSafeAreaInsets();
   const image = Array.isArray(exercise?.img_url) ? exercise.img_url[0] : exercise?.img_url;
   const rawInstructions = exercise?.instructions;
   const instructions = (Array.isArray(rawInstructions) ? rawInstructions.filter(step => typeof step === 'string').join('\n\n') : typeof rawInstructions === 'string' ? rawInstructions : '').replace(/\.(?!\s|$)/g, '. ');
@@ -53,12 +55,12 @@ export default function ExerciseCard({route, navigation}: Props) {
     {loading ? <ActivityIndicator color="white" /> : <Text style={[styles.saveText, saved && styles.savedText]}>{saved ? '✓ Saved' : 'Save workout'}</Text>}
   </TouchableOpacity>;
 
-  return <View style={[styles.screen, {paddingTop: insets.top + 8}]}>
+  return <SafeAreaView style={[styles.screen, {paddingTop: 8}]}>
     <View style={styles.header}>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={() => navigation.goBack()} style={styles.backButton}><Text style={styles.back}>‹</Text></TouchableOpacity>
       <Text style={styles.name}>{exercise?.name || 'Exercise'}</Text><View style={styles.backButton} />
     </View>
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView ref={scrollRef} onContentSizeChange={revealSave} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       {image ? <Image source={{uri: image, cache: 'default'}} resizeMode="contain" style={styles.image} /> : null}
       <View style={styles.metadata}>
         {[['Category', capitalise(exercise?.category)], ['Equipment', exercise?.equipment ? capitalise(exercise.equipment) : 'No equipment required'],
@@ -75,10 +77,10 @@ export default function ExerciseCard({route, navigation}: Props) {
       </View>
     </ScrollView>
     <View style={styles.footer}>
-      {tour.wrap('save-button', button, {order: 4, placement: 'top', showChildInTooltip: true, content: <Text>Save an exercise here to add it to your plan later.</Text>, onClose: () => tour.stop()})}
+      {tour.wrap('save-button', button, {order: 4, placement: 'top', showChildInTooltip: false, content: <Text>Save an exercise here to add it to your plan later.</Text>, onClose: () => tour.stop()})}
       <Text style={styles.footerHint}>{saved ? 'Saved to your profile.' : 'Save this exercise to plan it later.'}</Text>
     </View>
-  </View>;
+  </SafeAreaView>;
 }
 const styles = StyleSheet.create({
   screen: {flex: 1, backgroundColor: '#f2f2f2'},
