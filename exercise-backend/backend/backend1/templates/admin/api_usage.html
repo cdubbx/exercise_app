@@ -1,0 +1,45 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}
+<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> &rsaquo;
+  <a href="{% url 'analytics-dashboard' %}">Usage analytics</a> &rsaquo; API request report
+</div>
+{% endblock %}
+{% block content %}
+<p>This report counts calls observed by Django from all app versions. Request totals are grouped by route template, method, and HTTP response status.</p>
+<form method="get">
+  <fieldset class="module aligned">
+    <legend>Filters</legend>
+    {% for field in form %}<div class="form-row">{{ field.errors }}{{ field.label_tag }} {{ field }}</div>{% endfor %}
+  </fieldset>
+  <p><button type="submit">Apply filters</button> <a href="{% url 'api-usage-dashboard' %}">Clear filters</a></p>
+</form>
+{% if not form.errors %}
+{% if start <= end %}<p>{{ start }} through {{ end }} UTC. Earliest retained day {{ earliest }}.</p>
+{% else %}<p>No retained dates match this range. Earliest retained day {{ earliest }}.</p>{% endif %}
+<dl>
+  <dt>Total requests</dt><dd>{{ totals.request_total }}</dd>
+  <dt>4xx responses</dt><dd>{{ totals.client_errors }}</dd>
+  <dt>5xx responses</dt><dd>{{ totals.server_errors }}</dd>
+  <dt>Average Django response time</dt><dd>{{ average }} ms</dd>
+  <dt>Longest Django response time</dt><dd>{{ totals.peak }} ms</dd>
+</dl>
+<h2>Daily traffic</h2>
+<table>
+  <thead><tr><th scope="col">Day (UTC)</th><th scope="col">Requests</th></tr></thead>
+  <tbody>{% for row in daily %}<tr><th scope="row">{{ row.day }}</th>
+    <td><meter min="0" max="{{ peak_daily }}" value="{{ row.count }}" aria-label="Requests on {{ row.day }}"></meter> {{ row.count }}</td>
+  </tr>{% empty %}<tr><td colspan="2">No requests match.</td></tr>{% endfor %}</tbody>
+</table>
+<h2>Requests by endpoint</h2>
+<table>
+  <thead><tr><th scope="col">Endpoint</th><th scope="col">Method</th><th scope="col">Status</th><th scope="col">Requests</th><th scope="col">Average (ms)</th><th scope="col">Longest (ms)</th></tr></thead>
+  <tbody>{% for row in routes %}<tr><th scope="row">{{ row.endpoint }}</th><td>{{ row.method }}</td><td>{{ row.status_code }}</td><td>{{ row.count }}</td><td>{{ row.average }}</td><td>{{ row.peak }}</td></tr>
+  {% empty %}<tr><td colspan="6">No requests match.</td></tr>{% endfor %}</tbody>
+</table>
+<p>
+{% if routes.has_previous %}<a href="?{{ paging }}&amp;page={{ routes.previous_page_number }}">Previous</a>{% endif %}
+Page {{ routes.number }} of {{ routes.paginator.num_pages }}
+{% if routes.has_next %}<a href="?{{ paging }}&amp;page={{ routes.next_page_number }}">Next</a>{% endif %}
+</p>
+{% endif %}
+{% endblock %}

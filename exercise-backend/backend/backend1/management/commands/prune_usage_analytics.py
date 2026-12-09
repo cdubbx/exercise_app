@@ -1,13 +1,15 @@
+from datetime import timedelta
+
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.db.models import Exists, OuterRef
 
 from backend1.analytics import analytics_cutoff
-from backend1.models import AnalyticsEvent, AnalyticsSession
+from backend1.models import AnalyticsEvent, AnalyticsSession, ApiRequestDaily
 
 
 class Command(BaseCommand):
-    help = "Delete expired usage events and empty expired sessions."
+    help = "Delete expired usage events, sessions, and daily API request counts."
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -17,4 +19,9 @@ class Command(BaseCommand):
             ~Exists(AnalyticsEvent.objects.filter(session_id=OuterRef("pk"))),
             last_seen__lt=cutoff,
         ).delete()
-        self.stdout.write(f"Deleted {events} expired events and {sessions} expired sessions.")
+        earliest_day = (cutoff + timedelta(days=1)).date()
+        api_rows, _ = ApiRequestDaily.objects.filter(day__lt=earliest_day).delete()
+        self.stdout.write(
+            f"Deleted {events} expired events, {sessions} expired sessions, "
+            f"and {api_rows} expired daily API counter rows."
+        )

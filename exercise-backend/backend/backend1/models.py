@@ -210,3 +210,21 @@ class AnalyticsEvent(models.Model):
             models.Index(fields=["feature", "occurred_at"], name="ana_event_feature_time"),
             models.Index(fields=["user", "operation_id"], name="ana_event_user_operation"),
         ]
+
+
+class ApiRequestDaily(models.Model):
+    day = models.DateField()
+    endpoint = models.CharField(max_length=200)
+    method = models.CharField(max_length=12)
+    status_code = models.PositiveSmallIntegerField()
+    requests = models.PositiveBigIntegerField(default=0)
+    total_duration_ms = models.PositiveBigIntegerField(default=0)
+    max_duration_ms = models.PositiveBigIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["day", "endpoint", "method", "status_code"],
+                name="api_daily_route_status",
+            )
+        ]

@@ -19,6 +19,7 @@ from django.urls import path, include
 from backend1.api_docs import ApiReferenceView, api_reference_json, developer_guide, documentation_home, favicon, integration_guide
 from backend1.public_pages import privacy, support
 from backend1.analytics_dashboard import analytics_dashboard
+from backend1.api_usage_dashboard import api_usage_dashboard
 urlpatterns = [
     path('privacy/', privacy, name='public-privacy'),
     path('support/', support, name='public-support'),
@@ -28,6 +29,7 @@ urlpatterns = [
     path('docs/developer-guide/', developer_guide, name='developer-guide'),
     path('docs/integrations/<str:integration>/', integration_guide, name='integration-guide'),
     path('api-reference.json', api_reference_json, name='api-reference-json'),
+    path('admin/api-usage/', admin.site.admin_view(api_usage_dashboard), name='api-usage-dashboard'),
     path('admin/usage-analytics/', admin.site.admin_view(analytics_dashboard), name='analytics-dashboard'),
     path('admin/', admin.site.urls),
     path('api/', include('backend1.urls')),  # Adjust 'accounts.urls' if your app name/path is different

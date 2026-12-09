@@ -3,6 +3,7 @@
 <div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> &rsaquo; Usage analytics</div>
 {% endblock %}
 {% block content %}
+<p><a href="{% url 'api-usage-dashboard' %}">API request report</a></p>
 <form method="get">
   <fieldset class="module aligned">
     <legend>Filters</legend>
