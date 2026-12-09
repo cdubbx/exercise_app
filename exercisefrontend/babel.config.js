@@ -6,7 +6,7 @@ module.exports = {
         envName: 'APP_ENV',
         moduleName: '@env',
         path: '.env',
-        allowlist: ['API_BASE_URL']
+        allowlist: ['API_BASE_URL', 'USAGE_ANALYTICS_APP_VERSION']
       }
     ]
   ]

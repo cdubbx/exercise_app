@@ -263,3 +263,8 @@ SPOTIFY_ENABLED = os.getenv('SPOTIFY_ENABLED', 'false').lower() == 'true'
 SPOTIFY_REDIRECT_URI = os.getenv('SPOTIFY_REDIRECT_URI', '')
 SPOTIFY_TOKEN_ENCRYPTION_KEY = os.getenv('SPOTIFY_TOKEN_ENCRYPTION_KEY', '')
 AWS_S3_SIGNED_URL_SECONDS = 3600
+
+
+# Keep ingestion off until the schema and production disclosure are ready.
+USAGE_ANALYTICS_ENABLED = os.getenv("USAGE_ANALYTICS_ENABLED", "false").lower() == "true"
+USAGE_ANALYTICS_RETENTION_DAYS = max(1, int(os.getenv("USAGE_ANALYTICS_RETENTION_DAYS", "90")))

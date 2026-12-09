@@ -6,6 +6,7 @@ import {API_URL, apiFetch, readResponse} from '../services/api';
 import {UserContext} from '../context/UserContext';
 import {readWorkoutCache, workoutCacheKey, writeWorkoutCache} from '../services/workoutCache';
 import {useChat} from '../context/ChatContext';
+import {withUsageAction} from '../services/usageAnalytics';
 
 async function request(path: string, method = 'GET', body?: unknown) {
   return readResponse(await apiFetch(`${API_URL}/${path}`, {
@@ -75,7 +76,7 @@ export const useSaveWorkOuts = () => {
   const saveWorkouts = async (item: any) => {
     if (busy.current) return null;
     busy.current = true; setLoading(true); setError('');
-    try { return await request('saveWorkOuts', 'POST', {workout: item}); }
+    try { return await withUsageAction('workout_logging', 'save_workout', () => request('saveWorkOuts', 'POST', {workout: item})); }
     catch (err: any) { setError(err.message); throw err; }
     finally { busy.current = false; setLoading(false); }
   };
@@ -88,7 +89,7 @@ export const useSavePlannedWorkouts = () => {
   const savePlannedWorkouts = async (workout: any) => {
     if (busy.current) return null;
     busy.current = true; setLoading(true);
-    try { return await request('plannedWorkouts/', 'POST', {workout}); }
+    try { return await withUsageAction('workout_creation', 'create_plan', () => request('plannedWorkouts/', 'POST', {workout})); }
     finally { busy.current = false; setLoading(false); }
   };
   return {savePlannedWorkouts, loading};
@@ -103,7 +104,7 @@ export const useUpdatePlannedWorkout = () => {
     reps: number;
   }) => {
     setLoading(true);
-    try { return await request(`plannedWorkouts/${id}/`, 'PATCH', changes); }
+    try { return await withUsageAction('workout_plans', 'update_plan', () => request(`plannedWorkouts/${id}/`, 'PATCH', changes)); }
     finally { setLoading(false); }
   };
   return {updatePlannedWorkout, loading};
@@ -223,7 +224,7 @@ export const useUploadWorkOuts = (includePublic = true) => {
   }, [refresh, reconnectCount]));
   const addWorkout = async (exercise: any) => {
     setLoading(true);
-    try { return (await request('user-upload-workout/', 'POST', exercise)).message; }
+    try { return (await withUsageAction('custom_exercises', 'create_exercise', () => request('user-upload-workout/', 'POST', exercise))).message; }
     finally { setLoading(false); }
   };
   const userWorkouts = owned && owned.key === key ? owned.data : cached;

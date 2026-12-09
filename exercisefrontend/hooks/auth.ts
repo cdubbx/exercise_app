@@ -2,6 +2,7 @@ import {API_URL, apiFetch, readResponse, fetchWithTimeout} from '../services/api
 import {useState, useEffect, useContext} from 'react';
 import {clearSession, storeSession} from '../services/api';
 import {startAuthTiming} from '../services/authTiming';
+import {recordSuccessfulSignIn} from '../services/usageAnalytics';
 import {getAuthToken} from '../services/api';
 import {
   RegisterRequest,
@@ -252,6 +253,7 @@ export const useLogin = () => {
       const token = await getAuthToken()
       if (token) {
         const userData = await getUser(token);
+        recordSuccessfulSignIn(userData?.id);
         setUser(prevUser => ({
           ...userData,
           height:
@@ -312,6 +314,7 @@ export const useLogin = () => {
       if (data.access) {
         const userData = await getUser(data.access);
         timing('profile loaded');
+        recordSuccessfulSignIn(userData?.id);
         setUser(prevUser => ({
           ...userData,
           height:

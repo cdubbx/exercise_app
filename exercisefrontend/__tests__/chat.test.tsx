@@ -7,6 +7,7 @@ import {ChatProvider, useChat} from '../context/ChatContext';
 const mockFetch = jest.fn<(...args: any[]) => Promise<any>>();
 const mockRead = jest.fn<(...args: any[]) => Promise<any>>();
 let mockUserId = 'first';
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('../hooks/auth', () => ({useUserContext: () => ({user: {id: mockUserId}})}));
 jest.mock('../services/api', () => ({API_URL: 'http://localhost/api', apiFetch: (...args: any[]) => mockFetch(...args), readResponse: (...args: any[]) => mockRead(...args)}));
 let chat: ReturnType<typeof useChat>;

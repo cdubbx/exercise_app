@@ -1,3 +1,4 @@
+import {beginUsageAction, withUsageAction} from '../services/usageAnalytics';
 import React, {createContext, useContext, useEffect, useRef, useState} from 'react';
 import {Alert} from 'react-native';
 import {API_URL, apiFetch, readResponse} from '../services/api';
@@ -70,6 +71,7 @@ export const ChatProvider: React.FC<{children: React.ReactNode}> = ({children}) 
       : messages;
     const conversation = priorMessages.slice(-12).map(message => ({role: message.role, content: message.content}));
     let unavailable = false;
+    const finishAnalytics = beginUsageAction('chatbot', 'send_message');
     try {
       const response = await apiFetch(`${API_URL}/gpt-chat/`, {
         method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({query, conversation}),
@@ -80,6 +82,7 @@ export const ChatProvider: React.FC<{children: React.ReactNode}> = ({children}) 
       if (typeof data.gpt_response !== 'string' || !data.gpt_response.trim()) {
         throw new Error('No reply came through. Please try again.');
       }
+      finishAnalytics(true);
       setMessages(previous => [...previous, {
         id: `assistant-${++sequence.current}`, role: 'assistant', content: data.gpt_response,
         exercises: Array.isArray(data.exercises) ? data.exercises : [],
@@ -88,6 +91,7 @@ export const ChatProvider: React.FC<{children: React.ReactNode}> = ({children}) 
         timestamp: Date.now(),
       }]);
     } catch (failure) {
+      finishAnalytics(false);
       if (version !== generation.current) { return false; }
       failedQuery.current = query;
       setError({message: failure instanceof Error ? failure.message : 'Could not send your question. Please try again.', unavailable});
@@ -104,10 +108,10 @@ export const ChatProvider: React.FC<{children: React.ReactNode}> = ({children}) 
     calendarAdds.current.add(messageId);
     setMessages(previous => previous.map(item => item.id === messageId ? {...item, calendarActionStatus: 'saving'} : item));
     try {
-      await readResponse(await apiFetch(`${API_URL}/plannedWorkouts/`, {
+      await withUsageAction('ai_scheduling', 'schedule_suggestion', async () => readResponse(await apiFetch(`${API_URL}/plannedWorkouts/`, {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({workouts: action.workouts.map(item => ({exercise: item.exercise, day: action.day, time_of_day: action.time_of_day, reps: item.reps, sets: item.sets}))}),
-      }));
+      })));
       setMessages(previous => previous.map(item => item.id === messageId ? {...item, calendarActionStatus: 'added'} : item));
     } catch {
       setMessages(previous => previous.map(item => item.id === messageId ? {...item, calendarActionStatus: 'error'} : item));

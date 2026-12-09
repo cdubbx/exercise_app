@@ -1,4 +1,5 @@
 from django.urls import path, include
+from .analytics import EventBatchView
 from rest_framework.routers import DefaultRouter
 from .views import ExerciseListView, LoginAPIView, RegisterAPIView, UserView,LogoutView, SaveWorkOutView,  UserPlannedWorkoutsView, UserSavedWorkoutsView, SigninWIthApple, VerifyOTPAPIView, UploadWorkOutView, GetBodyPartWorkOutView
 from .views import ResetPasswordAPIView, RequestPasswordResetAPIView, UserListView, UserDetailView, NowPlayingForUserView, UpdateNowPlayingView, EditUserView, GetUserUploadedWorkOutView
@@ -14,6 +15,7 @@ router = DefaultRouter()
 
 
 urlpatterns = [
+    path('analytics/events/batch/', EventBatchView.as_view(), name='analytics-event-batch'),
     path('', include(router.urls)),
     path('register/', RegisterAPIView.as_view(), name='register'),
     path('saveWorkOuts', SaveWorkOutView.as_view(), name = 'saveWorkout'),

@@ -56,6 +56,8 @@ import AntDesign from 'react-native-vector-icons/AntDesign';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {navigationRef} from './services/navigation';
 import MainNavigator from './components/MainNavigator';
+import UsageAnalyticsLifecycle from './components/UsageAnalyticsLifecycle';
+import {setUsageScreen} from './services/usageAnalytics';
 import BotScreen from './screens/BotScreen';
 import SplashScreen from 'react-native-splash-screen';
 import {FloatingButtonContextProvider} from './context/FloatingButtonContext';
@@ -288,7 +290,12 @@ export default function App(): React.JSX.Element {
             <ChatProvider>
               <WalkthroughProvider>
                 <FloatingButtonContextProvider>
-                  <NavigationContainer ref={navigationRef} linking={linking}>
+                  <UsageAnalyticsLifecycle />
+                  <NavigationContainer
+                    ref={navigationRef}
+                    linking={linking}
+                    onReady={() => setUsageScreen(navigationRef.getCurrentRoute()?.name)}
+                    onStateChange={() => setUsageScreen(navigationRef.getCurrentRoute()?.name)}>
                     <MainNavigator />
                     <FloatingButton />
                   </NavigationContainer>

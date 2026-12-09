@@ -1,3 +1,4 @@
+import {withUsageAction} from '../services/usageAnalytics';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator, Alert, SectionList, RefreshControl, StyleSheet, Text,
@@ -61,7 +62,7 @@ const CalendarCard: React.FC<CalendarScreenProps> = ({navigation}) => {
     if (offline || deleting.current.has(id)) { return; }
     deleting.current.add(id);
     try {
-      await deletePlannedWorkout(id);
+      await withUsageAction('calendar', 'delete_plan', () => deletePlannedWorkout(id));
       const remaining = (workouts ?? []).filter(workout => workout.id !== id);
       setLoaded({key, data: remaining});
       remember?.(remaining);

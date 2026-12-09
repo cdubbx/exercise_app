@@ -1,3 +1,4 @@
+import {withUsageAction} from '../services/usageAnalytics';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator, ImageBackground, Keyboard, ScrollView, StyleSheet,
@@ -59,7 +60,7 @@ export default function HomeScreen({navigation}: Props): React.JSX.Element {
     setSearchLoading(true);
     const timer = setTimeout(async () => {
       try {
-        const data = await searchExercises(query);
+        const data = await withUsageAction('exercise_library', 'search_exercises', () => searchExercises(query));
         if (active) { setResults(data); }
       } catch (failure) {
         if (active) { setSearchError(failure instanceof Error ? failure.message : 'Please try again.'); }

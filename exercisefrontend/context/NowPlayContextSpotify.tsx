@@ -3,6 +3,7 @@ import {AppState, Linking} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {UserContext} from './UserContext';
 import {API_URL, apiFetch, readResponse} from '../services/api';
+import {withUsageAction} from '../services/usageAnalytics';
 
 export type SpotifyAction = 'play' | 'pause' | 'next' | 'previous';
 export interface SpotifyPlayerState {
@@ -83,7 +84,7 @@ export function NowPlayingProvider({children}: {children: React.ReactNode}) {
     }
   });
   const control = (action: SpotifyAction) => perform(async () => {
-    await request('player/', 'POST', {action});
+    await withUsageAction('spotify', action, () => request('player/', 'POST', {action}));
     if (account.current === accountId) { await refresh(); }
   });
   const togglePlayer = async () => {

@@ -8,6 +8,7 @@ const mockFetch = jest.fn<() => Promise<any[]>>();
 const mockDelete = jest.fn<(id: number) => Promise<void>>();
 const mockNavigate = jest.fn();
 const mockTour = {register: jest.fn(), wrap: (_id: string, child: React.ReactNode) => child};
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('../hooks/exercises', () => ({
   useFetchedPlanedWorkouts: () => ({loading: false, fetchPlannedWorkouts: mockFetch}),
   useDeleteWorkout: () => ({deletePlannedWorkout: mockDelete}),

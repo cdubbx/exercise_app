@@ -170,3 +170,43 @@ class SpotifyConnection(models.Model):
     pending_state = models.CharField(max_length=64, blank=True, db_index=True)
     pending_verifier = models.TextField(blank=True)
     pending_expires_at = models.DateTimeField(null=True)
+
+
+class AnalyticsSession(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    client_id = models.UUIDField()
+    first_seen = models.DateTimeField()
+    last_seen = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "client_id"], name="ana_session_user_client"),
+        ]
+        indexes = [models.Index(fields=["last_seen"], name="ana_session_seen")]
+
+
+class AnalyticsEvent(models.Model):
+    session = models.ForeignKey(AnalyticsSession, on_delete=models.CASCADE, related_name="events")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    client_id = models.UUIDField()
+    operation_id = models.UUIDField(null=True, blank=True)
+    occurred_at = models.DateTimeField()
+    feature = models.CharField(max_length=32)
+    action = models.CharField(max_length=16)
+    name = models.CharField(max_length=32)
+    screen = models.CharField(max_length=32, blank=True)
+    app_version = models.CharField(max_length=24)
+    platform = models.CharField(max_length=8)
+    duration_ms = models.PositiveIntegerField(null=True, blank=True)
+    outcome = models.CharField(max_length=8, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "client_id"], name="ana_event_user_client"),
+        ]
+        indexes = [
+            models.Index(fields=["occurred_at"], name="ana_event_time"),
+            models.Index(fields=["user", "occurred_at"], name="ana_event_user_time"),
+            models.Index(fields=["feature", "occurred_at"], name="ana_event_feature_time"),
+            models.Index(fields=["user", "operation_id"], name="ana_event_user_operation"),
+        ]
