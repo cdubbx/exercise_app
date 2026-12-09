@@ -1,5 +1,8 @@
 import {afterEach, beforeEach, expect, it, jest} from '@jest/globals';
-jest.mock('../services/usageAnalyticsConfig', () => ({analyticsAppVersion: '1.1'}));
+jest.mock('../services/usageAnalyticsConfig', () => ({
+  analyticsAppVersion: '1.1',
+  usageAnalyticsConsentKey: (id: string) => `usage-analytics-consent-v1:${id}`,
+}));
 jest.mock('../services/api', () => {
   const mockGeneration = jest.fn(() => 1);
   return {API_URL: 'https://example.test/api', getSessionGeneration: mockGeneration};
@@ -70,6 +73,7 @@ it('keeps exactly five minutes of background time in the same session without co
 
 it('queues scoped, paired events and removes them after an acknowledged retry', async () => {
   setUsageScreen('BotScreen');
+  await AsyncStorage.setItem(`usage-analytics-consent-v1:${keys.account}`, 'yes');
   recordSuccessfulSignIn(keys.account);
   await account();
   beginUsageAction('chatbot', 'send_message')(true);
@@ -111,4 +115,13 @@ it('pairs an action result with its original session when the app backgrounds', 
   expect(events[1]).toMatchObject({
     operation_id: events[0].operation_id, session_id: events[0].session_id, outcome: 'failure',
   });
+});
+
+
+it('does not save an earlier sign-in for an account that had not chosen to share analytics', async () => {
+  setUsageScreen('Calendar');
+  recordSuccessfulSignIn(keys.account);
+  await drain();
+  await account();
+  expect((await readEvents()).map((event: any) => event.event_name)).toEqual(['screen_view']);
 });

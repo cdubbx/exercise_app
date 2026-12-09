@@ -285,12 +285,12 @@ export default function App(): React.JSX.Element {
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
     <ToastProvider>
       <UserContextProvider>
+       <UsageAnalyticsLifecycle>
         <NowPlayingProvider>
           <ExerciseProvider>
             <ChatProvider>
               <WalkthroughProvider>
                 <FloatingButtonContextProvider>
-                  <UsageAnalyticsLifecycle />
                   <NavigationContainer
                     ref={navigationRef}
                     linking={linking}
@@ -304,6 +304,7 @@ export default function App(): React.JSX.Element {
             </ChatProvider>
           </ExerciseProvider>
         </NowPlayingProvider>
+       </UsageAnalyticsLifecycle>
       </UserContextProvider>
     </ToastProvider>
     </SafeAreaProvider>

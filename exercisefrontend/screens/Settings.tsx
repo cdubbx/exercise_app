@@ -1,9 +1,11 @@
 import {SafeAreaView} from 'react-native-safe-area-context';
 import SpotifyPlayer from '../components/SpotifyPlayer';
 import {useSpotify} from '../context/NowPlayContextSpotify';
+import {useUsageAnalyticsPreference} from '../context/UsageAnalyticsPreference';
 import {openTab} from '../services/navigation';
 import {
   StyleSheet,
+  Switch,
   Text,
   TouchableOpacity,
   View,
@@ -32,6 +34,7 @@ interface SettingsProp {
 }
 const Settings: React.FC<SettingsProp> = ({navigation}) => {
   const spotifyEnabled = useSpotify()?.enabled === true;
+  const analytics = useUsageAnalyticsPreference();
   const {logout} = useLogout();
   const {deleteProfile} = useDeleteProfile();
   const tour = useWalkThrough();
@@ -76,6 +79,21 @@ const Settings: React.FC<SettingsProp> = ({navigation}) => {
 
       {spotifyEnabled && <View style={{width: '100%', paddingHorizontal: 20, marginBottom: 16}}><SpotifyPlayer settings /></View>}
       <Stack style={styles.toggleVStack}>
+        {analytics && <View style={styles.analyticsSetting}>
+          <HStack style={styles.analyticsTitle}>
+            <Text>Share usage analytics</Text>
+            <Switch
+              accessibilityLabel="Share usage analytics"
+              value={analytics.enabled}
+              disabled={analytics.saving}
+              onValueChange={analytics.setEnabled}
+            />
+          </HStack>
+          <Text style={styles.analyticsDetail}>
+            Help improve Exercise Plus by sharing which features you use and how long you use them.
+            This activity is linked to your account. You can turn sharing off at any time.
+          </Text>
+        </View>}
         <TouchableOpacity accessibilityRole="link" onPress={() => { void openHelpPage('privacy'); }}>
           <HStack style={styles.toggleStack}><Text>Privacy policy</Text><Ionicons name="open-outline" size={24} /></HStack>
         </TouchableOpacity>
@@ -164,6 +182,9 @@ const styles = StyleSheet.create({
     width: '100%',
     justifyContent: 'space-between',
   },
+  analyticsSetting: {backgroundColor: 'white', paddingHorizontal: 20, paddingVertical: 10, gap: 6},
+  analyticsTitle: {alignItems: 'center', justifyContent: 'space-between'},
+  analyticsDetail: {color: '#444', lineHeight: 20},
   toggleVStack: {
     gap: 10,
     width: '100%',

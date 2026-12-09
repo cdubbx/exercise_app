@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {Platform} from 'react-native';
-import {analyticsAppVersion} from './usageAnalyticsConfig';
+import {analyticsAppVersion, usageAnalyticsConsentKey} from './usageAnalyticsConfig';
 import {API_URL, getSessionGeneration} from './api';
 
 const SCREEN_FEATURES = {
@@ -255,7 +255,15 @@ export function recordSuccessfulSignIn(id?: string) {
     record('authentication', 'completed', 'sign_in', {outcome: 'success'});
     return;
   }
-  pendingSignIn = {id, generation};
+  void AsyncStorage.getItem(usageAnalyticsConsentKey(id)).then(value => {
+    if (value === 'yes' && generation === getSessionGeneration()) {
+      if (account?.id === id && account.generation === generation && session && foreground) {
+        record('authentication', 'completed', 'sign_in', {outcome: 'success'});
+      } else {
+        pendingSignIn = {id, generation};
+      }
+    }
+  }).catch(() => {});
 }
 
 export function beginUsageAction<F extends ActionFeature>(feature: F, name: typeof OPERATIONS[F][number]) {
