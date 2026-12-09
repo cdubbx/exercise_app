@@ -1,5 +1,3 @@
 __pycache__
+migrations
 myenv
-.env
-media/
-*.sqlite3

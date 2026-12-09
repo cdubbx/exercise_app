@@ -2,9 +2,12 @@ from datetime import timedelta
 from io import BytesIO
 from urllib.parse import parse_qs, urlsplit
 from unittest.mock import Mock, patch
+
+import requests
 from cryptography.fernet import Fernet
 from botocore.exceptions import ClientError
 from django.core.cache import cache
+from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
@@ -21,8 +24,29 @@ class SpotifyTests(TestCase):
     def setUp(self):
         cache.clear()
         self.user = User.objects.create(email='one@example.com', username='one')
+        self.user.user_permissions.add(Permission.objects.get(codename='use_spotify', content_type__app_label='backend1'))
         self.other = User.objects.create(email='two@example.com', username='two')
         self.client = APIClient(); self.client.force_authenticate(self.user)
+
+    @patch('backend1.spotify.requests.post')
+    @patch('backend1.spotify.requests.request')
+    def test_unapproved_accounts_are_hidden_and_cannot_use_provider(self, request, post):
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.get('/api/spotify/').data, {'enabled': False, 'configured': False, 'connected': False})
+        for path, method in [('/api/spotify/connect/', 'post'), ('/api/spotify/player/', 'get'), ('/api/spotify/player/', 'post')]:
+            self.assertEqual(getattr(self.client, method)(path, {'action': 'play'}).status_code, 403)
+        request.assert_not_called(); post.assert_not_called()
+
+    @patch('backend1.spotify.requests.post')
+    def test_revoked_access_blocks_pending_callback(self, post):
+        state = self.begin()['state'][0]
+        self.user.user_permissions.clear()
+        self.client.force_authenticate(None)
+        response = self.client.get('/api/spotify/callback/', {'state': state, 'code': 'test-code'})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'not connected', response.content)
+        post.assert_not_called()
+        self.assertEqual(SpotifyConnection.objects.get().pending_state, '')
 
     def begin(self):
         response = self.client.post('/api/spotify/connect/')
@@ -79,7 +103,7 @@ class SpotifyTests(TestCase):
         response = self.client.get('/api/spotify/player/')
         self.assertEqual(response.data['track'], None); self.assertFalse(response.data['is_playing'])
         self.client.force_authenticate(self.other)
-        self.assertEqual(self.client.get('/api/spotify/player/').status_code, 400)
+        self.assertEqual(self.client.get('/api/spotify/player/').status_code, 403)
         self.assertEqual(request.call_count, 1)
 
     @patch('backend1.spotify.requests.request')
@@ -103,6 +127,42 @@ class SpotifyTests(TestCase):
             request.return_value = Mock(ok=False, status_code=status)
             self.assertEqual(self.client.post('/api/spotify/player/', {'action': 'play'}).status_code, expected)
         self.assertEqual(self.client.post('/api/spotify/player/', {'action': 'delete'}).status_code, 400)
+
+    @patch('backend1.spotify.requests.request')
+    def test_playback_control_accepts_http_200_without_parsing_body(self, request):
+        self.connected()
+        response = Mock(ok=True, status_code=200, headers={})
+        response.json.side_effect = AssertionError('control response body should not be parsed')
+        request.return_value = response
+
+        result = self.client.post('/api/spotify/player/', {'action': 'previous'})
+
+        self.assertEqual(result.status_code, 204)
+        response.json.assert_not_called()
+
+    @patch('backend1.spotify.requests.request')
+    def test_spotify_provider_failures_log_status_without_credentials_or_body(self, request):
+        self.connected(); request.return_value = Mock(ok=False, status_code=503, headers={'Retry-After': '2'}, text='sensitive provider body')
+        with self.assertLogs('backend1.spotify', level='WARNING') as captured:
+            response = self.client.post('/api/spotify/player/', {'action': 'pause'})
+        self.assertEqual(response.status_code, 503)
+        logs = '\n'.join(captured.output)
+        self.assertIn('spotify_playback_provider_error', logs)
+        self.assertIn('status_code=503', logs)
+        self.assertIn('action=pause', logs)
+        self.assertNotIn('sensitive provider body', logs)
+        self.assertNotIn('Bearer access', logs)
+
+    @patch('backend1.spotify.requests.request')
+    def test_spotify_network_failures_log_exception_type_only(self, request):
+        self.connected(); request.side_effect = requests.Timeout('secret-bearing request URL')
+        with self.assertLogs('backend1.spotify', level='WARNING') as captured:
+            response = self.client.post('/api/spotify/player/', {'action': 'pause'})
+        self.assertEqual(response.status_code, 503)
+        logs = '\n'.join(captured.output)
+        self.assertIn('spotify_playback_network_error', logs)
+        self.assertIn('exception_type=Timeout', logs)
+        self.assertNotIn('secret-bearing request URL', logs)
 
     @patch('backend1.spotify.requests.request')
     @patch('backend1.spotify.requests.post')
@@ -141,7 +201,7 @@ class SpotifyTests(TestCase):
         self.assertEqual(self.client.post('/api/token/swap/', {'code': 'code'}).status_code, 410)
         with override_settings(SPOTIFY_ENABLED=False):
             self.assertFalse(self.client.get('/api/spotify/').data['configured'])
-            self.assertEqual(self.client.post('/api/spotify/connect/').status_code, 503)
+            self.assertEqual(self.client.post('/api/spotify/connect/').status_code, 403)
         with override_settings(SPOTIFY_REDIRECT_URI='http://production.example.com/callback'):
             self.assertFalse(self.client.get('/api/spotify/').data['configured'])
 
@@ -188,3 +248,33 @@ class S3UploadTests(TestCase):
         self.assertEqual(self.client.post('/api/user/update/', {'image_url': foreign}, format='json').status_code, 400)
         self.assertEqual(self.client.post('/api/user-upload-workout/', {'name': 'Private', 'img_url': [foreign]}, format='json').status_code, 400)
         self.assertFalse(UserUploadWorkedouts.objects.exists())
+
+    @patch('backend1.media.s3_client')
+    def test_legacy_avatar_does_not_block_profile_edits(self, read):
+        legacy = 'https://test-images.s3.us-east-2.amazonaws.com/profile-images/old-avatar.jpg'
+        self.user.image_url = legacy; self.user.save()
+        read.return_value.generate_presigned_url.return_value = legacy + '?X-Amz-Signature=renewed'
+        response = self.client.post('/api/user/update/', {
+            'username': 'edited', 'weight': '', 'goal_weight': '', 'phone_number': '',
+            'image_url': legacy + '?X-Amz-Signature=displayed',
+        }, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, 'edited')
+        self.assertEqual(self.user.image_url, legacy)
+        foreign = legacy.replace('old-avatar', 'another-avatar')
+        self.assertEqual(self.client.post('/api/user/update/', {'image_url': foreign}, format='json').status_code, 400)
+
+    @patch('backend1.media.s3_client')
+    def test_global_s3_signed_upload_is_saved_without_signature(self, read):
+        path = f'/profile-images/{self.user.id}/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.jpg'
+        signed = 'https://test-images.s3.amazonaws.com' + path + '?X-Amz-Signature=' + 'a' * 300
+        read.return_value.generate_presigned_url.return_value = signed
+        response = self.client.post('/api/user/update/', {'image_url': signed}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.image_url, 'https://test-images.s3.us-east-2.amazonaws.com' + path)
+        foreign = signed.replace(str(self.user.id), 'another-user')
+        self.assertEqual(self.client.post('/api/user/update/', {'image_url': foreign}, format='json').status_code, 400)
+        impostor = signed.replace('.s3.amazonaws.com', '.s3.amazonaws.com.evil.example')
+        self.assertEqual(self.client.post('/api/user/update/', {'image_url': impostor}, format='json').status_code, 400)

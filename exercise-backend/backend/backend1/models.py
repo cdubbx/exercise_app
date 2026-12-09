@@ -2,7 +2,7 @@ from django.db import models
 from django.contrib.auth.models import AbstractUser
 from .managers import CustomerUserManager
 from django.conf import settings
-import random 
+import random
 from datetime import date, timedelta
 from django.utils import timezone
 import string
@@ -11,20 +11,23 @@ from uuid import uuid4
 import uuid
 # Create your models here.
 class User(AbstractUser):
+    class Meta:
+        permissions = [("use_spotify", "Can use the private Spotify feature")]
+
     email = models.CharField(max_length = 255, unique = True)
     password = models.CharField(max_length = 255)
     username = models.CharField(max_length=255, unique=True, null=True, blank=True)  # Make username optional
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     otp = models.CharField(null=True, blank=True, max_length=255)
-    is_social_authenticated = models.BooleanField(default=False, help_text="Indicates if the user logged socially.", blank=True, null=True)   
+    is_social_authenticated = models.BooleanField(default=False, help_text="Indicates if the user logged socially.", blank=True, null=True)
     REQUIRED_FIELDS = []
     created_at = models.DateTimeField(auto_now_add=True, blank=True, null=True, help_text="Adding the create at field")
     USERNAME_FIELD = 'email'
     image_url = models.CharField(max_length=255, blank=True, null=True)
-    height = models.DecimalField(max_digits=7, decimal_places=4, null=True, blank=True)  
-    weight = models.DecimalField(max_digits=7, decimal_places=3, null=True, blank=True) 
+    height = models.DecimalField(max_digits=7, decimal_places=4, null=True, blank=True)
+    weight = models.DecimalField(max_digits=7, decimal_places=3, null=True, blank=True)
     phone_number = models.CharField(max_length=20, blank=True, null=True, unique=True)
-    streak = models.IntegerField(default=0) 
+    streak = models.IntegerField(default=0)
     is_trainer = models.BooleanField(default=False, blank=True, null=True)
     last_active = models.DateField(null=True, blank=True)
     streak = models.IntegerField(default=0, null=True, blank=True)
@@ -46,7 +49,7 @@ class User(AbstractUser):
             self.streak = 1
 
         self.last_active = today
-        self.save() 
+        self.save()
         return self.streak
 
     def make_random_password(self, length=8, allowed_chars=string.ascii_letters + string.digits):
@@ -74,7 +77,7 @@ class Exercise(models.Model):
 
     def __str__(self):
         return self.name
-    
+
 class UserUploadWorkedouts(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='uploaded_workouts', null=True)
     id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
@@ -95,18 +98,18 @@ class UserUploadWorkedouts(models.Model):
     img_url = models.JSONField(null=True, blank=True)
     is_public = models.BooleanField(default=False, blank=True, null=True)
     trainer_verified = models.BooleanField(default=False, blank=True, null=True)
-   
+
 
     def __str__(self):
         return f"{self.user.email}-{self.name}-uploaded_workout"
-    
-    
+
+
 class SavedWorkout(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='user_saved')
     exercise = models.ForeignKey(Exercise, on_delete=models.CASCADE, related_name='saved_workouts')
     date_saved = models.DateTimeField(auto_now_add=True)
     reps = models.CharField(max_length=250, null=True, blank=True)
-    
+
     class Meta:
         unique_together = ('user', 'exercise')  # Optional: ensures a user can't save the same exercise multiple times
 
@@ -146,7 +149,7 @@ class PlannedWorkout(models.Model):
 
     def __str__(self):
         return f"{self.user.email} - {self.saved_workout or self.custom_workout} on {self.day_of_the_week}"
-    
+
 class NowPlayingTrack(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     track_name = models.CharField(max_length=255, null=True, blank=True)
@@ -154,7 +157,7 @@ class NowPlayingTrack(models.Model):
     album_image_url = models.URLField(blank=True, null=True)
     album_name = models.CharField(max_length=255, null=True, blank=True)
     preview_url = models.URLField(blank=True, null=True)
-    
+
     def __str__(self):
         return f"{self.user.username} - {self.track_name}"
 

@@ -16,10 +16,16 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
-from backend1.api_docs import ApiReferenceView, api_reference_json, documentation_home
+from backend1.api_docs import ApiReferenceView, api_reference_json, developer_guide, documentation_home, favicon, integration_guide
+from backend1.public_pages import privacy, support
 urlpatterns = [
+    path('privacy/', privacy, name='public-privacy'),
+    path('support/', support, name='public-support'),
     path('', documentation_home, name='documentation-home'),
+    path('favicon.png', favicon, name='favicon'),
     path('docs/', ApiReferenceView.as_view(), name='api-reference'),
+    path('docs/developer-guide/', developer_guide, name='developer-guide'),
+    path('docs/integrations/<str:integration>/', integration_guide, name='integration-guide'),
     path('api-reference.json', api_reference_json, name='api-reference-json'),
     path('admin/', admin.site.urls),
     path('api/', include('backend1.urls')),  # Adjust 'accounts.urls' if your app name/path is different

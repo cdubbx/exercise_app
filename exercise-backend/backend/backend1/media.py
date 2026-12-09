@@ -26,8 +26,11 @@ def media_key(url):
     if not isinstance(url, str) or not settings.AWS_STORAGE_BUCKET_NAME:
         return None
     parsed = urlsplit(url)
-    origin = urlsplit(media_origin())
-    if parsed.scheme != origin.scheme or parsed.netloc != origin.netloc:
+    bucket = settings.AWS_STORAGE_BUCKET_NAME
+    region = settings.AWS_S3_REGION_NAME
+    hosts = {f'{bucket}.s3.{region}.amazonaws.com', f'{bucket}.s3.amazonaws.com',
+             f'{bucket}.s3-{region}.amazonaws.com'}
+    if parsed.scheme != 'https' or parsed.netloc not in hosts:
         return None
     return parsed.path.lstrip('/')
 
@@ -67,6 +70,13 @@ class MediaSerializerMixin:
 
     def validate_image_url(self, value):
         request = self.context.get('request')
+        existing = getattr(self.instance, 'image_url', None)
+        # Older clients resend the displayed (signed) avatar on every edit.
+        # Preserve only this account's already stored object, including legacy keys.
+        if existing and value and (value == existing or (
+            media_key(existing) is not None and media_key(value) == media_key(existing)
+        )):
+            return existing
         value = canonical_media(value, request.user if request else None)
         if value and len(value) > 255:
             raise ValidationError('This image URL is too long. Upload the image instead.')

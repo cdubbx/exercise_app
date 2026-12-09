@@ -1,6 +1,7 @@
 from datetime import timedelta
 from io import BytesIO
 import tempfile
+import json
 from unittest.mock import patch
 from PIL import Image
 from django.test import TestCase, override_settings
@@ -31,16 +32,146 @@ class CoreAppTests(TestCase):
         self.client.force_authenticate(None)
         page = self.client.get('/docs/')
         self.assertEqual(page.status_code, 200)
+        self.assertContains(page, '/favicon.png')
+        icon = self.client.get('/favicon.png')
+        self.assertEqual(icon.status_code, 200)
+        self.assertEqual(icon['Content-Type'], 'image/png')
+        self.assertTrue(b''.join(icon.streaming_content).startswith(b'\x89PNG'))
         self.assertContains(page, 'Frontend methods')
+        self.assertContains(page, 'Backend methods')
+        self.assertContains(page, 'Data models')
+        self.assertContains(page, 'Serializers')
+        self.assertContains(page, 'API release notes')
+        self.assertContains(page, 'How to use this list')
+        self.assertContains(page, 'method-counts')
+        self.assertContains(page, 'Request-method legend')
+        self.assertContains(page, 'Each handler has its own signature')
+        guide = self.client.get('/docs/developer-guide/')
+        self.assertEqual(guide.status_code, 200)
+        self.assertContains(guide, '/favicon.png')
+        self.assertNotContains(guide, 'plain-language guide')
+        self.assertContains(guide, 'Develop with Docker')
+        self.assertContains(guide, '/docs/integrations/s3/')
+        self.assertContains(guide, '/docs/integrations/spotify/')
+        self.assertContains(guide, '/docs/integrations/exercise-bot/')
+        self.assertContains(guide, 'Testing and the automatic checks')
+        self.assertContains(guide, 'GitHub Actions workflow')
+        self.assertContains(guide, 'npm test -- --runInBand')
+        self.assertContains(guide, 'makemigrations --check --dry-run')
+        self.assertContains(guide, 'separate step you run')
+        self.assertContains(guide, 'mermaid')
+        self.assertNotContains(guide, 'Simple word guide')
+        integrations = {
+            '/docs/integrations/s3/': ('AWS S3 setup and access', 'multipart/form-data', 'ImageUploadView.post'),
+            '/docs/integrations/spotify/': ('What happens when you connect', 'SPOTIFY_TOKEN_ENCRYPTION_KEY', 'Spotify Premium'),
+            '/docs/integrations/exercise-bot/': ('What this integration does', 'OpenAI Responses API', 'prompt_cache_key', 'store: false', '20 chat requests per signed-in user per minute', 'render_reply'),
+        }
+        for url, phrases in integrations.items():
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, '/favicon.png')
+            self.assertNotContains(response, 'This guide describes the current Exercise Plus implementation')
+            for phrase in phrases:
+                self.assertContains(response, phrase)
+        self.assertEqual(self.client.get('/docs/integrations/unknown/').status_code, 404)
+        self.assertContains(self.client.get('/docs/integrations/s3/'), 'does not remove that user’s image files from S3')
+        self.assertNotContains(guide, 'Account deletion removes object versions')
         document = self.client.get('/api-reference.json')
         self.assertEqual(document.status_code, 200)
         import json
         spec = json.loads(document.content)
         self.assertEqual(spec['openapi'], '3.1.0')
         self.assertIn('/gpt-chat/', spec['paths'])
-        self.assertIn('patch', spec['paths']['/plannedWorkouts/{planned_workout_id}/'])
         self.assertEqual(spec['paths']['/gpt-chat/']['post']['security'], [{'BearerAuth': []}])
-        self.assertTrue(any(item['name'] == 'useChat.addWorkoutToCalendar(messageId)' for item in spec['x-frontend-methods']))
+        frontend_methods = {item['id']: item for item in spec['x-frontend-methods']}
+        self.assertEqual(len(frontend_methods), 64)
+        self.assertEqual(len({item['name'] for item in frontend_methods.values()}), len(frontend_methods))
+        self.assertTrue(all(item['signature'] and item['business_logic'] and item['url'].startswith('https://github.com/cdubbx/exercise_app/blob/codex/complete-core-app/exercisefrontend/') for item in frontend_methods.values()))
+        self.assertTrue(all('parameters' in item and item['returns'] for item in frontend_methods.values()))
+        self.assertTrue(any(item['name'] == 'useChat.addWorkoutToCalendar(messageId)' for item in frontend_methods.values()))
+        self.assertTrue(any(item['name'] == 'ExerciseContext.addExercises(exercise)' for item in frontend_methods.values()))
+        self.assertTrue(any(item['name'] == 'useSpotify.togglePlayer()' for item in frontend_methods.values()))
+        streak_icon = next(item for item in frontend_methods.values() if item['name'] == 'determineStreakIcon()')
+        self.assertTrue(streak_icon['unimplemented'])
+        self.assertFalse(any('useUpdatePlannedWorkout' in item['name'] for item in frontend_methods.values()))
+        chat_method = next(item for item in frontend_methods.values() if item['name'] == 'useChat.sendMessage(text)')
+        self.assertIn('12 previous messages', chat_method['business_logic'])
+        upload_method = next(item for item in frontend_methods.values() if item['name'] == 'useS3Uploader.uploadToS3(file, path)')
+        self.assertIn('multipart form data', upload_method['business_logic'])
+        spotify_method = next(item for item in frontend_methods.values() if item['name'] == 'useSpotify.control(action)')
+        self.assertIn('refreshes the current player state', spotify_method['business_logic'])
+        backend_methods = {item['id']: item for item in spec['x-python-methods']}
+        self.assertEqual(len(backend_methods), len(spec['x-python-methods']))
+        self.assertEqual(len({item['name'] for item in spec['x-python-methods']}), len(spec['x-python-methods']))
+        self.assertEqual(len(backend_methods), 41)  # 37 view handlers, one routed function, and three SimpleJWT handlers.
+        self.assertEqual(sum(item['kind'] == 'handler' for item in backend_methods.values()), 37)
+        self.assertEqual(sum(item['kind'] == 'function' for item in backend_methods.values()), 1)
+        self.assertEqual(sum(item['kind'] == 'framework' for item in backend_methods.values()), 3)
+        operations = [operation for methods in spec['paths'].values() for operation in methods.values()]
+        operation_ids = {
+            'api-' + method + '-' + path.strip('/').replace('/', '-').replace('{', '').replace('}', '')
+            for path, methods in spec['paths'].items() for method in methods
+        }
+        self.assertTrue(all(operation_id in operation_ids for item in frontend_methods.values() for operation_id in item['api_operations']))
+        self.assertTrue(all(method_id in frontend_methods for operation in operations for method_id in operation.get('x-frontend-methods', [])))
+        self.assertTrue(all(method_id in frontend_methods for item in frontend_methods.values() for method_id in item['calls']))
+        self.assertTrue(all(operation.get('x-python-handler', {}).get('id') in backend_methods for operation in operations))
+        for operation in operations:
+            handler = operation['x-python-handler']
+            if handler.get('framework'):
+                self.assertEqual(handler['framework'], 'Django REST Framework SimpleJWT')
+                self.assertIsNone(handler.get('url'))
+            else:
+                self.assertTrue(handler['url'].startswith('https://github.com/cdubbx/exercise_app/blob/codex/complete-core-app/'))
+        backend_helpers = {item['id']: item for item in spec['x-python-helpers']}
+        self.assertEqual(len(backend_helpers), len(spec['x-python-helpers']))
+        self.assertEqual(len({item['name'] for item in spec['x-python-helpers']}), len(spec['x-python-helpers']))
+        self.assertTrue(all(helper_id in backend_helpers for item in backend_methods.values() for endpoint in item['endpoints'] for helper_id in endpoint['helpers']))
+        self.assertTrue(all(reference_id in backend_helpers for item in backend_helpers.values() for reference_id in item.get('references', [])))
+        self.assertTrue(all(item['signature'] for item in backend_methods.values() if item['kind'] != 'framework'))
+        self.assertTrue(all(item['signature'] and item['returns'] for item in backend_helpers.values()))
+
+        verify_method = next(item for item in backend_methods.values() if item['name'] == 'VerifyOTPAPIView.post')
+        verify_flow = verify_method['endpoints'][0]['business_logic']
+        self.assertIn('Django’s cache', verify_flow)
+        self.assertIn('activates/saves the account', verify_flow)
+        self.assertEqual(verify_method['endpoints'][0]['components'], ['UserSerializer'])
+        self.assertTrue(spec['paths']['/verify-otp/']['post']['x-parameters'])
+
+        planned_method = next(item for item in backend_methods.values() if item['name'] == 'UserPlannedWorkoutsView.post')
+        self.assertEqual({item['method'] for item in planned_method['endpoints']}, {'POST'})
+        self.assertIn('helper-create-planned-workout', planned_method['endpoints'][0]['helpers'])
+
+        chat_method = next(item for item in backend_methods.values() if item['name'] == 'ExerciseChatView.post')
+        self.assertIn('catalog', chat_method['endpoints'][0]['business_logic'])
+        self.assertIn('helper-render-library-reply', chat_method['endpoints'][0]['helpers'])
+        spotify_player = next(item for item in backend_methods.values() if item['name'] == 'SpotifyPlayerView.get')
+        self.assertEqual({item['method'] for item in spotify_player['endpoints']}, {'GET'})
+        self.assertIn('method-spotify-player-run', spotify_player['endpoints'][0]['helpers'])
+        image_upload = next(item for item in backend_methods.values() if item['name'] == 'ImageUploadView.post')
+        self.assertIn('re-encoding', image_upload['endpoints'][0]['business_logic'])
+        self.assertIn('helper-display-media', image_upload['endpoints'][0]['helpers'])
+        streak_method = backend_helpers['method-user-update-streak']
+        self.assertIn('previous day', streak_method['logic'])
+        self.assertEqual(streak_method['returns'].split(' · ')[0], 'int')
+        self.assertIn('method-user-update-streak', next(item for item in backend_methods.values() if item['name'] == 'UserView.get')['endpoints'][0]['helpers'])
+        self.assertIn('method-user-update-streak', next(item for item in backend_methods.values() if item['name'] == 'TrackStreakView.post')['endpoints'][0]['helpers'])
+        self.assertTrue(all(item.get('signature') for item in backend_methods.values() if item['kind'] != 'framework'))
+        self.assertTrue(all(item.get('line') for item in backend_helpers.values()))
+        self.assertTrue(any(item['name'] == 'UserSerializer.create(self, validated_data)' for item in backend_helpers.values()))
+        self.assertTrue(any(item['name'] == 'UserSerializer.update(self, instance, validated_data)' for item in backend_helpers.values()))
+        self.assertIn('method-user-serializer-create', next(item for item in backend_methods.values() if item['name'] == 'RegisterAPIView.post')['endpoints'][0]['helpers'])
+        self.assertTrue(any(item['name'] == 'PlannedWorkoutSerializer.validate(self, data)' for item in backend_helpers.values()))
+        framework_handlers = [item for item in backend_methods.values() if item['kind'] == 'framework']
+        self.assertEqual({item['name'] for item in framework_handlers}, {'TokenObtainPairView.post', 'TokenRefreshView.post', 'TokenVerifyView.post'})
+        self.assertTrue(all(not item['url'] and item['endpoints'] for item in framework_handlers))
+        self.assertTrue(any(item['name'] == 'PlannedWorkout' for item in spec['x-data-models']))
+        self.assertTrue(any(item['name'] == 'PlannedWorkoutSerializer' for item in spec['x-serializers']))
+        self.assertTrue(spec['paths']['/register/']['post']['x-parameters'])
+        self.assertEqual(spec['paths']['/token/swap/']['post']['deprecated'], True)
+        self.assertIn('/spotify/connect/', spec['paths']['/token/swap/']['post']['x-deprecation-notice'])
+        self.assertTrue(any('status_code=200' in item['signal'] and 'Heroku v94' in item['action'] for item in spec['x-error-analysis']))
+        self.assertTrue(any(item['version'] == 'v94' and 'without a body' in item['title'] for item in spec['x-api-release-notes']))
 
     def save(self):
         return self.client.post('/api/saveWorkOuts', {'workout': {'id': str(self.exercise.id)}}, format='json')
@@ -110,25 +241,6 @@ class CoreAppTests(TestCase):
         self.assertNotEqual(morning.data['id'], evening.data['id'])
         self.assertEqual(PlannedWorkout.objects.count(), 2)
 
-    def test_owner_can_edit_planned_workout_details(self):
-        plan = self.plan().data
-        response = self.client.patch(f"/api/plannedWorkouts/{plan['id']}/", {
-            'day_of_the_week': 'Wednesday', 'time_of_day': 'Evening', 'sets': 4, 'reps': 12,
-        }, format='json')
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(
-            {key: response.data[key] for key in ('day_of_the_week', 'time_of_day', 'sets', 'reps')},
-            {'day_of_the_week': 'Wednesday', 'time_of_day': 'Evening', 'sets': 4, 'reps': 12},
-        )
-
-    def test_planned_workout_edit_is_owner_scoped_and_validated(self):
-        plan = self.plan().data
-        self.client.force_authenticate(self.other)
-        self.assertEqual(self.client.patch(f"/api/plannedWorkouts/{plan['id']}/", {'sets': 4}, format='json').status_code, 404)
-        self.client.force_authenticate(self.user)
-        self.assertEqual(self.client.patch(f"/api/plannedWorkouts/{plan['id']}/", {'sets': 0}, format='json').status_code, 400)
-        self.assertEqual(self.client.patch(f"/api/plannedWorkouts/{plan['id']}/", {'day_of_the_week': 'Wednesday', 'time_of_day': 'Midnight'}, format='json').status_code, 400)
-
     def test_invalid_time_slot_is_rejected(self):
         self.save()
         response = self.plan(time_of_day='Midnight')
@@ -141,7 +253,7 @@ class CoreAppTests(TestCase):
         self.assertEqual(SavedWorkout.objects.filter(user=self.user, exercise=self.exercise).count(), 1)
         self.assertEqual(PlannedWorkout.objects.count(), 1)
 
-    def test_calendar_batch_plan_is_atomic_and_saves_multiple_catalog_exercises(self):
+    def test_calendar_batch_plan_is_atomic(self):
         second = Exercise.objects.create(name='Plank', primaryMuscles=['abdominals'])
         response = self.client.post('/api/plannedWorkouts/', {'workouts': [
             {'exercise': {'id': str(self.exercise.id)}, 'day': 'Monday', 'reps': 10, 'sets': 3},
@@ -158,16 +270,6 @@ class CoreAppTests(TestCase):
         ]}, format='json')
         self.assertEqual(invalid.status_code, 400)
         self.assertEqual(PlannedWorkout.objects.count(), 2)
-
-    def test_calendar_batch_plan_does_not_partially_add_if_one_item_is_invalid(self):
-        second = Exercise.objects.create(name='Plank', primaryMuscles=['abdominals'])
-        response = self.client.post('/api/plannedWorkouts/', {'workouts': [
-            {'exercise': {'id': str(self.exercise.id)}, 'day': 'Tuesday', 'reps': 10, 'sets': 3},
-            {'exercise': {'id': str(second.id)}, 'day': 'Yesterday', 'reps': 30, 'sets': 2},
-        ]}, format='json')
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(PlannedWorkout.objects.count(), 0)
-        self.assertEqual(SavedWorkout.objects.filter(user=self.user).count(), 0)
 
     def test_invalid_plan_inputs(self):
         self.save()
@@ -270,7 +372,7 @@ class CoreAppTests(TestCase):
         import os
         post.return_value = Mock(status_code=200, json=lambda: {'output': [
             {'type': 'reasoning', 'summary': []},
-            {'type': 'message', 'content': [{'type': 'output_text', 'text': 'Try three sets of eight controlled reps.'}]},
+            {'type': 'message', 'content': [{'type': 'output_text', 'text': json.dumps({'kind': 'guidance', 'message': 'Try three sets of eight controlled reps.', 'workouts': [], 'day': None, 'time_of_day': 'Anytime'})}]},
         ]})
         with patch.dict(os.environ, {'OPENAI_API_KEY': 'test-key'}):
             response = self.client.post('/api/gpt-chat/', {
@@ -286,8 +388,8 @@ class CoreAppTests(TestCase):
             {'role': 'user', 'content': 'How many reps?'},
         ])
         self.assertTrue(post.call_args.kwargs['json']['prompt_cache_key'].startswith('exercise-plus-user-'))
-        self.assertEqual(post.call_args.kwargs['json']['tools'][0]['name'], 'propose_calendar_workout')
-        self.assertEqual(post.call_args.kwargs['json']['tool_choice'], 'auto')
+        self.assertTrue(post.call_args.kwargs['json']['text']['format']['strict'])
+        self.assertIn('Biceps curl', post.call_args.kwargs['json']['instructions'])
         self.assertEqual(post.call_args.kwargs['json']['store'], False)
         self.assertEqual(post.call_args.kwargs['headers']['Authorization'], 'Bearer test-key')
 
@@ -296,7 +398,7 @@ class CoreAppTests(TestCase):
         from unittest.mock import Mock
         import os
         post.return_value = Mock(status_code=200, json=lambda: {'output': [
-            {'type': 'message', 'content': [{'type': 'output_text', 'text': 'A workout answer.'}]},
+            {'type': 'message', 'content': [{'type': 'output_text', 'text': json.dumps({'kind': 'guidance', 'message': 'A workout answer.', 'workouts': [], 'day': None, 'time_of_day': 'Anytime'})}]},
         ]})
         with patch.dict(os.environ, {'OPENAI_API_KEY': 'test-key'}):
             for request_number in range(20):
@@ -316,8 +418,11 @@ class CoreAppTests(TestCase):
         import os
         plank = Exercise.objects.create(name='Plank', primaryMuscles=['abdominals'])
         post.return_value = Mock(status_code=200, json=lambda: {'output': [
-            {'type': 'output_text', 'text': "I can't directly add events to your calendar."},
-            {'type': 'function_call', 'name': 'propose_calendar_workout', 'arguments': '{"day":"Monday","time_of_day":"Morning","workouts":[{"exercise_name":"Biceps curl","reps":10,"sets":3},{"exercise_name":"Plank","reps":30,"sets":2}]}'},
+            {'type': 'message', 'content': [{'type': 'output_text', 'text': json.dumps({
+                'kind': 'calendar_plan', 'message': 'Ignore this invented exercise: Moon Curl',
+                'day': 'Monday', 'time_of_day': 'Morning', 'workouts': [
+                    {'catalog_index': 0, 'reps': 10, 'sets': 3}, {'catalog_index': 1, 'reps': 30, 'sets': 2},
+                ]})}]},
         ]})
         with patch.dict(os.environ, {'OPENAI_API_KEY': 'test-key'}):
             response = self.client.post('/api/gpt-chat/', {'query': 'Add biceps curl Monday'}, format='json')
@@ -333,38 +438,51 @@ class CoreAppTests(TestCase):
         self.assertFalse(PlannedWorkout.objects.exists())
 
     @patch('backend1.views.requests.post')
-    def test_exercise_chat_resolves_common_aliases_to_catalog_names(self, post):
+    def test_exercise_chat_recommends_exact_library_names_and_discards_model_labels(self, post):
         from unittest.mock import Mock
         import os
-        bent_over_row = Exercise.objects.create(name='Bent Over Barbell Row', primaryMuscles=['lats'])
-        pullups = Exercise.objects.create(name='Pullups', primaryMuscles=['lats'])
-        star_jump = Exercise.objects.create(name='Star Jump', primaryMuscles=['quadriceps'])
+        Exercise.objects.create(name='Star Jump', primaryMuscles=['quadriceps'])
         post.return_value = Mock(status_code=200, json=lambda: {'output': [
-            {'type': 'function_call', 'name': 'propose_calendar_workout', 'arguments': '{"day":"Monday","workouts":[{"exercise_name":"Bent-over rows","reps":10,"sets":3},{"exercise_name":"Pull-ups","reps":8,"sets":3},{"exercise_name":"Jumping Jacks","reps":20,"sets":3}]}'},
+            {'type': 'message', 'content': [{'type': 'output_text', 'text': json.dumps({
+                'kind': 'recommendation', 'message': 'Do Jumping Jacks and Imaginary curl.',
+                'workouts': [{'catalog_index': 1, 'reps': 20, 'sets': 3}],
+                'day': None, 'time_of_day': 'Anytime'})}]},
         ]})
         with patch.dict(os.environ, {'OPENAI_API_KEY': 'test-key'}):
-            response = self.client.post('/api/gpt-chat/', {'query': 'Add these back exercises on Monday'}, format='json')
+            response = self.client.post('/api/gpt-chat/', {'query': 'Suggest a workout'}, format='json')
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data['calendar_action'], {
-            'day': 'Monday', 'time_of_day': 'Anytime', 'workouts': [
-                {'exercise': {'id': str(bent_over_row.id), 'name': 'Bent Over Barbell Row'}, 'reps': 10, 'sets': 3},
-                {'exercise': {'id': str(pullups.id), 'name': 'Pullups'}, 'reps': 8, 'sets': 3},
-                {'exercise': {'id': str(star_jump.id), 'name': 'Star Jump'}, 'reps': 20, 'sets': 3},
-            ],
-        })
+        self.assertIn('Star Jump', response.data['gpt_response'])
+        self.assertNotIn('Jumping Jacks', response.data['gpt_response'])
+        self.assertNotIn('Imaginary', response.data['gpt_response'])
+        self.assertEqual(response.data['exercises'][0]['name'], 'Star Jump')
+        self.assertIsNone(response.data['calendar_action'])
 
     @patch('backend1.views.requests.post')
     def test_exercise_chat_rejects_unknown_workout_for_calendar_proposal(self, post):
         from unittest.mock import Mock
         import os
         post.return_value = Mock(status_code=200, json=lambda: {'output': [
-            {'type': 'function_call', 'name': 'propose_calendar_workout', 'arguments': '{"day":"Monday","workouts":[{"exercise_name":"Imaginary curl","reps":10,"sets":3}]}'},
+            {'type': 'message', 'content': [{'type': 'output_text', 'text': json.dumps({
+                'kind': 'calendar_plan', 'message': 'Invented curl', 'day': 'Monday',
+                'time_of_day': 'Anytime', 'workouts': [{'catalog_index': 99, 'reps': 10, 'sets': 3}]})}]},
         ]})
         with patch.dict(os.environ, {'OPENAI_API_KEY': 'test-key'}):
             response = self.client.post('/api/gpt-chat/', {'query': 'Add imaginary curl Monday'}, format='json')
-        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn('calendar_action', response.data)
+        self.assertFalse(PlannedWorkout.objects.exists())
+
+    @patch('backend1.views.requests.post')
+    def test_empty_library_does_not_generate_unavailable_recommendations(self, post):
+        import os
+        Exercise.objects.all().delete()
+        with patch.dict(os.environ, {'OPENAI_API_KEY': 'test-key'}):
+            response = self.client.post('/api/gpt-chat/', {'query': 'Recommend a workout'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['exercises'], [])
         self.assertIsNone(response.data['calendar_action'])
-        self.assertIn("couldn't match", response.data['gpt_response'])
+        self.assertIn('library is empty', response.data['gpt_response'])
+        post.assert_not_called()
 
     def test_exercise_chat_rejects_invalid_conversation_history(self):
         response = self.client.post('/api/gpt-chat/', {

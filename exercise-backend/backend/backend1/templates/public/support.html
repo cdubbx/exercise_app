@@ -1,0 +1,11 @@
+{% extends 'public/base.html' %}
+{% block title %}Support{% endblock %}
+{% block content %}
+<h1>How can we help?</h1><p>For Exercise Plus app support or privacy requests, email <a class="contact" href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
+<p>Include your app version, iPhone model, iOS version and the steps that caused the problem. A screenshot may help. Do not send your password, verification codes or sensitive fitness or medical information.</p>
+<h2>Sign-in help</h2><p>Use your email address or username and password, or the Apple account used when registering. Choose Forgot password on the sign-in screen to request a reset email. Check your spam folder if an account email has not arrived.</p>
+<h2>Profile and photos</h2><p>Open Profile → Edit Profile, choose a photo or update your details, then select Save Profile. Selecting a photo alone does not save the profile. Image uploads support JPEG, PNG and WebP under 5 MB. If saving fails, include the error message in your support email.</p>
+<h2>Workout planning</h2><p>Browse or search the library, save an exercise, then choose it from Saved Workouts to set a day, repetitions and sets. Review Exercise Bot's suggested plan before confirming that it should be added to your calendar.</p>
+<h2>Account and privacy requests</h2><p>You can edit your profile and visibility settings in the app. To delete your account, open Profile → profile options → Settings → Delete Profile and confirm. If you cannot access the app or want to request removal of uploaded files, email the support address above. Read our <a href="{% url 'public-privacy' %}">privacy policy</a> for information about data handling.</p>
+<h2>Exercise Bot</h2><p>Chat messages are shared with OpenAI only after you allow sharing in the current app. You can use the exercise library and calendar without enabling chat. AI replies may be inaccurate; Exercise Plus does not provide medical advice. Stop exercising and seek qualified medical advice if you experience pain or have medical concerns.</p>
+{% endblock %}

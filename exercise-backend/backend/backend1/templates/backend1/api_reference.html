@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png">
   <meta name="description" content="Exercise Plus backend API reference and React Native client methods.">
   <title>Exercise Plus · API reference</title>
   <style>
@@ -42,7 +43,38 @@
     article p { margin:5px 0; color:#444; }
     .detail-label { color:var(--muted); font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
     .frontend { display:inline-block; margin-top:9px; color:#555; font-size:12px; }
+    .python-handler { display:inline-block; margin:9px 12px 0 0; color:#111; font-size:12px; font-weight:650; text-underline-offset:3px; }
     .method-name { font-weight:700; }
+    .view-legend { background:#f5f5f5; border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:18px; }
+    .view-legend h2 { font-size:17px; margin:0 0 7px; }
+    .view-legend p { margin:5px 0; color:#444; }
+    .logic { border-left:3px solid #111; padding:9px 12px; background:#f7f7f7; border-radius:0 7px 7px 0; }
+    .reference-links { display:flex; gap:14px; flex-wrap:wrap; margin-top:8px; font-size:13px; }
+    .reference-links a { font-weight:650; text-underline-offset:3px; }
+    .contract { width:100%; border-collapse:collapse; margin:10px 0 14px; font-size:13px; }
+    .contract th, .contract td { border-bottom:1px solid var(--line); text-align:left; vertical-align:top; padding:8px 9px; }
+    .contract th { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+    .contract td:first-child { font-weight:650; }
+    .contract code { white-space:nowrap; }
+    .contract-wrap { overflow-x:auto; }
+    .return-type { border-left:3px solid #111; padding:8px 11px; background:#f7f7f7; border-radius:0 7px 7px 0; }
+    .deprecated { display:inline-block; background:#f1e8e8; border:1px solid #d8bcbc; color:#642e2e; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.04em; }
+    .contract-title { margin:13px 0 0; font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; }
+    .error-signal { font-weight:700; color:#111; }
+    .error-action { border-left:3px solid #111; padding-left:12px; }
+    .release-card { padding:0; overflow:hidden; }
+    .release-header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:13px 18px; background:#f5f5f5; border-bottom:1px solid var(--line); }
+    .release-version { font-weight:800; letter-spacing:.04em; }
+    .release-date { color:var(--muted); font-size:13px; }
+    .release-body { padding:16px 18px; }
+    .release-badge { display:inline-block; border:1px solid #aaa; border-radius:999px; padding:2px 9px; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; }
+    .release-endpoints { display:flex; gap:7px; flex-wrap:wrap; margin:10px 0; }
+    .release-endpoints code { border:1px solid var(--line); border-radius:6px; padding:4px 7px; background:#fafafa; }
+    .release-list { margin:10px 0; padding-left:20px; }
+    .release-list li { margin:6px 0; color:#444; }
+    .release-signal { font-weight:700; color:#111; }
+    .compatibility { border-top:1px solid var(--line); margin-top:14px !important; padding-top:12px; }
+    @media (max-width:600px) { .release-header { padding:12px 14px; } .release-body { padding:14px; } }
     .empty, .loading { color:var(--muted); padding:24px 4px; }
     footer { margin-top:42px; border-top:1px solid var(--line); padding-top:18px; color:var(--muted); font-size:13px; }
     @media (max-width:600px) { header { padding-top:34px; padding-bottom:34px; } main { padding:20px 14px 44px; } .spec { margin-left:0; width:100%; } article { padding:14px; } }
@@ -57,15 +89,27 @@
   <main>
     <section class="notice">
       <strong>Base URL</strong>
-      <p><code id="base-url">/api</code> · Authenticated routes use <code>Authorization: Bearer &lt;access-token&gt;</code>. The mobile client gets its host from <code>API_BASE_URL</code>; point it at this Heroku app with the <code>/api</code> suffix.</p>
+      <p><code id="base-url">/api</code> · Some requests require you to be signed in. The mobile app adds its sign-in proof automatically. Set <code>API_BASE_URL</code> to this website's address with <code>/api</code> at the end.</p>
+    </section>
+    <section class="notice" id="method-help">
+      <strong>How to use this list</strong>
+      <p id="method-counts">Loading the method list…</p>
+      <p>A <b>parameter</b> is a value you send. Its <b>type</b> tells you what kind of value to use, such as text (<code>string</code>), a whole number (<code>integer</code>), true/false (<code>boolean</code>), or a list (<code>[]</code>). <b>Returns</b> describes the value you get back. “Deprecated” means an older method is still listed for clarity, but new code should use its replacement.</p>
+      <p><code>GET</code> looks up information, <code>POST</code> sends or creates something, <code>PATCH</code> changes part of something, and <code>DELETE</code> removes something. Search by task name, such as “reset password” or “add workout.”</p>
+      <p>On an API entry, select <b>Python method · …</b> to jump to the exact backend handler. Each handler has its own signature and explanation; linked business methods show the extra work it calls. Data models describe what the server saves; serializers describe how request and response data is checked and shaped.</p>
+      <p>The Backend methods section explains the request flow and calls out meaningful helpers and serializers. Use the Backend API section for each request’s field types, return type, and HTTP results.</p>
     </section>
     <div class="toolbar">
       <div class="tabs" role="group" aria-label="Reference section">
         <button type="button" data-view="backend" aria-pressed="true">Backend API</button>
+        <button type="button" data-view="methods" aria-pressed="false">Backend methods</button>
+        <button type="button" data-view="models" aria-pressed="false">Data models</button>
+        <button type="button" data-view="serializers" aria-pressed="false">Serializers</button>
         <button type="button" data-view="frontend" aria-pressed="false">Frontend methods</button>
+        <button type="button" data-view="releases" aria-pressed="false">API release notes</button>
       </div>
-      <input id="search" type="search" placeholder="Search endpoints and methods…" aria-label="Search reference">
-      <span class="spec"><a href="/api-reference.json">OpenAPI JSON</a></span>
+      <input id="search" type="search" placeholder="Search endpoints, methods, and releases…" aria-label="Search reference">
+      <span class="spec"><a href="/docs/developer-guide/">Developer guide</a> · <a href="/docs/integrations/s3/">S3</a> · <a href="/docs/integrations/spotify/">Spotify</a> · <a href="/docs/integrations/exercise-bot/">Exercise Bot</a> · <a href="/api-reference.json">OpenAPI JSON</a></span>
     </div>
     <div id="content" class="loading" role="status">Loading reference…</div>
     <footer>Reference source: Django route configuration and React Native hooks/contexts. Keep these entries current when routes or client methods change.</footer>
@@ -77,34 +121,211 @@
     let view = 'backend';
     const escapeText = value => String(value ?? '');
     const make = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = escapeText(text); return node; };
+    function addContractTable(card, title, parameters) {
+      if (!parameters?.length) return;
+      card.append(make('div', 'contract-title', title));
+      const wrap = make('div', 'contract-wrap');
+      const table = make('table', 'contract');
+      const head = make('thead'); const row = make('tr');
+      ['Name','Type','Required','Description'].forEach(label => row.append(make('th','',label)));
+      head.append(row); table.append(head);
+      const body = make('tbody');
+      parameters.forEach(parameter => {
+        const tr = make('tr');
+        tr.append(make('td','',parameter.name), make('td','',parameter.type), make('td','',parameter.required ? 'Yes' : 'No'), make('td','',parameter.description));
+        body.append(tr);
+      });
+      table.append(body); wrap.append(table); card.append(wrap);
+    }
+    function addReturn(card, value) {
+      if (!value) return;
+      card.append(make('div','contract-title','Returns'));
+      card.append(make('p','return-type',value));
+    }
+    function apiId(method, path) {
+      return `api-${method.toLowerCase()}-${path.replace(/^\/+|\/+$/g, '').replaceAll('/', '-').replace(/[{}]/g, '')}`;
+    }
     function render() {
       if (!spec) return;
       const term = search.value.trim().toLowerCase();
       const entries = view === 'backend'
-        ? Object.entries(spec.paths).flatMap(([path, methods]) => Object.entries(methods).map(([method, operation]) => ({group: operation.description.split('.')[0], method: method.toUpperCase(), path, summary: operation.summary, description: operation.description, auth: operation.security?.length > 0})))
-        : spec['x-frontend-methods'];
+        ? Object.entries(spec.paths).flatMap(([path, methods]) => Object.entries(methods).map(([method, operation]) => ({id: apiId(method,path), group: operation.description.split('.')[0], method: method.toUpperCase(), path, summary: operation.summary, description: operation.description, auth: operation.security?.length > 0, parameters: operation['x-parameters'] || [], returns: operation['x-return-type'], deprecated: operation.deprecated, deprecationNotice: operation['x-deprecation-notice'], python: operation['x-python-handler'], frontendMethods: operation['x-frontend-methods'] || []})))
+        : view === 'methods' ? [...(spec['x-python-methods'] || []).map(item => ({...item, kind:'view'})), ...(spec['x-python-helpers'] || []).map(item => ({...item, kind:'helper'}))]
+        : view === 'models' ? spec['x-data-models']
+        : view === 'serializers' ? spec['x-serializers']
+        : view === 'frontend' ? spec['x-frontend-methods'] : spec['x-api-release-notes'];
       const filtered = entries.filter(item => JSON.stringify(item).toLowerCase().includes(term));
-      const groups = [...new Set(filtered.map(item => item.group))];
+      const groups = [...new Set(filtered.map(item => item.group || (view === 'methods' ? item.file : view === 'models' ? 'Database records' : view === 'serializers' ? 'API data rules' : '')))].filter(Boolean);
       content.replaceChildren();
       if (!filtered.length) { content.append(make('div', 'empty', 'No matching entries.')); return; }
+      if (view === 'methods') {
+        const legend = make('section', 'view-legend');
+        legend.append(make('h2', '', 'Request-method legend'), make('p', '', 'These are shared Django REST Framework entry points. The same method name can do different work in different view classes; each method entry below explains the work for its specific class and route.'));
+        const definitions = [
+          ['HTTP GET → get(self, request)', 'Handle a read request. The class decides which records to look up and what to return.'],
+          ['HTTP POST → post(self, request)', 'Handle submitted data or an action. The class decides what to validate, create, update, or send to another service.'],
+          ['HTTP DELETE → delete(self, request, …)', 'Handle a removal request. The class decides which owned record can be removed.'],
+          ['List-view hook → get_queryset(self)', 'Tell a list view which records are visible. Django REST Framework then serializes and paginates them.'],
+        ];
+        definitions.forEach(([method, meaning]) => legend.append(make('p', '', `${method} · ${meaning}`)));
+        content.append(legend);
+      }
       for (const group of groups) {
         const section = make('section');
         const title = make('div', 'section-title');
-        title.append(make('h2', '', group), make('span', 'count', `${filtered.filter(item => item.group === group).length} entries`));
+        title.append(make('h2', '', group), make('span', 'count', `${filtered.filter(item => item.group === group).length} ${view === 'releases' ? 'release note' : 'entries'}`));
         section.append(title);
         const grid = make('div', 'grid');
-        for (const item of filtered.filter(entry => entry.group === group)) {
+        for (const item of filtered.filter(entry => (entry.group || (view === 'methods' ? entry.file : view === 'models' ? 'Database records' : view === 'serializers' ? 'API data rules' : '')) === group)) {
           const card = make('article');
+          if (view === 'methods') {
+            card.id = `backend-method-${item.id}`;
+            if (item.kind === 'helper') {
+              card.append(make('div', 'method-name', item.name));
+              if (item.signature) card.append(make('code', 'route', item.signature));
+              card.append(make('p', '', item.summary), make('p', 'logic', item.logic));
+              if (item.returns) card.append(make('p', 'return-type', `Returns · ${item.returns}`));
+              for (const referenceId of item.references || []) {
+                const reference = spec['x-python-helpers'].find(value => value.id === referenceId);
+                if (!reference) continue;
+                const link = make('a', '', `Uses · ${reference.name} ↓`);
+                link.href = `#backend-method-${reference.id}`;
+                link.dataset.backendMethod = reference.id;
+                card.append(link);
+              }
+              const source = make('a', 'python-handler', item.kind === 'helper' ? 'Open source ↗' : 'Open method source ↗');
+              source.href = item.url; source.target = '_blank'; source.rel = 'noopener noreferrer';
+              card.append(source);
+            } else {
+              card.append(make('div', 'method-name', item.name));
+              if (item.signature) card.append(make('code', 'route', item.signature));
+              card.append(make('p', '', item.summary));
+              if (item.kind === 'framework') card.append(make('p', 'return-type', 'Implementation provided by Django REST Framework SimpleJWT; this project only registers the route.'));
+              for (const endpoint of item.endpoints) {
+                const heading = make('div', 'contract-title', `${endpoint.method} ${endpoint.path}`);
+                card.append(heading, make('p', 'logic', endpoint.business_logic));
+                const references = make('div', 'reference-links');
+                for (const helperId of endpoint.helpers) {
+                  const helper = spec['x-python-helpers'].find(value => value.id === helperId);
+                  if (!helper) continue;
+                  const link = make('a', '', `Helper · ${helper.name} ↓`);
+                  link.href = `#backend-method-${helper.id}`;
+                  link.dataset.backendMethod = helper.id;
+                  references.append(link);
+                }
+                for (const component of endpoint.components) {
+                  const link = make('a', '', `Serializer · ${component} ↓`);
+                  link.href = `#serializer-${component}`;
+                  link.dataset.serializer = component;
+                  references.append(link);
+                }
+                const contractLink = make('a', '', 'Request fields and return type ↗');
+                contractLink.href = `#${endpoint.id}`;
+                contractLink.dataset.apiOperation = endpoint.id;
+                references.append(contractLink);
+                if (item.kind !== 'framework') {
+                  const source = make('a', '', 'Source code ↗');
+                  source.href = endpoint.source_url; source.target = '_blank'; source.rel = 'noopener noreferrer';
+                  references.append(source);
+                }
+                card.append(references);
+                if (endpoint.deprecated) card.append(make('p', 'deprecated', `Deprecated · ${endpoint.deprecation_notice || 'Use the replacement endpoint.'}`));
+              }
+            }
+          } else if (view === 'models') {
+            card.id = `data-model-${item.name}`;
+            card.append(make('div', 'method-name', item.name), make('p', '', item.summary));
+            addContractTable(card, 'Fields', item.fields.map(field => ({name:field.name,type:field.type,required:false,description:field.description})));
+            if (item.relationships?.length) card.append(make('p', 'return-type', item.relationships.join(' ')));
+            const source = make('a', 'python-handler', `Python · ${item.source.file} ↗`);
+            source.href = item.source.url; source.target = '_blank'; source.rel = 'noopener noreferrer'; card.append(source);
+          } else if (view === 'serializers') {
+            card.id = `serializer-${item.name}`;
+            card.append(make('div', 'method-name', item.name), make('p', '', `${item.model} · ${item.summary}`));
+            addContractTable(card, 'Fields and direction', item.fields.map(field => ({name:field.name,type:field.type,required:false,description:field.direction})));
+            if (item.behavior?.length) card.append(make('p', 'return-type', item.behavior.join(' ')));
+            const source = make('a', 'python-handler', `Python · ${item.source.file} ↗`);
+            source.href = item.source.url; source.target = '_blank'; source.rel = 'noopener noreferrer'; card.append(source);
+          } else
           if (view === 'backend') {
+            card.id = item.id;
             const top = make('div', 'route-top');
-            top.append(make('span', `verb ${item.method.toLowerCase()}`, item.method), make('code', 'route', item.path), make('span', 'auth', item.auth ? 'Bearer token required' : 'Public'));
+            top.append(make('span', `verb ${item.method.toLowerCase()}`, item.method), make('code', 'route', item.path), make('span', 'auth', item.auth ? 'Sign-in required' : 'No sign-in needed'));
             card.append(top, make('h3', '', item.summary));
             const [, requestText = '', responseText = '', frontendText = ''] = item.description.match(/Request: (.*?) Response: (.*?) Frontend: (.*)$/) || [];
+            if (item.deprecated) card.append(make('span','deprecated','Deprecated'));
             if (requestText && requestText !== 'none') { card.append(make('p', '', `Request · ${requestText}`)); }
-            if (responseText) { card.append(make('p', '', `Response · ${responseText}`)); }
+            addContractTable(card, 'Parameters', item.parameters);
+            addReturn(card, item.returns);
+            if (item.deprecationNotice) card.append(make('p','return-type',item.deprecationNotice));
+            if (responseText && !item.returns) { card.append(make('p', '', `Response · ${responseText}`)); }
+            if (item.python) {
+              const link = make('a','python-handler',`Python method · ${item.python.name} ↓`);
+              link.href = `#backend-method-${item.python.id}`;
+              link.setAttribute('data-backend-method', item.python.id);
+              link.setAttribute('aria-label', `Jump to ${item.python.name} in Backend methods`);
+              card.append(link);
+            }
             if (frontendText) card.append(make('span', 'frontend', `Client · ${frontendText}`));
+            for (const frontendId of item.frontendMethods) {
+              const clientMethod = spec['x-frontend-methods'].find(value => value.id === frontendId);
+              if (!clientMethod) continue;
+              const link = make('a', 'python-handler', `Frontend method · ${clientMethod.name} ↓`);
+              link.href = `#frontend-method-${clientMethod.id}`;
+              link.dataset.frontendMethod = clientMethod.id;
+              card.append(link);
+            }
+          } else if (view === 'frontend') {
+            card.id = `frontend-method-${item.id}`;
+            card.append(make('div', 'method-name', item.name));
+            card.append(make('code', 'route', item.signature));
+            if (item.unimplemented) card.append(make('span', 'deprecated', 'Unimplemented'));
+            if (item.legacy) card.append(make('span', 'deprecated', 'Legacy alias · use useChat() for new code'));
+            card.append(make('p', '', item.summary), make('p', 'logic', item.business_logic));
+            addContractTable(card, 'Parameters', item.parameters);
+            addReturn(card, item.returns);
+            const references = make('div', 'reference-links');
+            for (const operationId of item.api_operations || []) {
+              const operation = Object.entries(spec.paths).flatMap(([path, methods]) => Object.entries(methods).map(([method, value]) => ({id: apiId(method, path), method, path, value}))).find(entry => entry.id === operationId);
+              const link = make('a', '', operation ? `API contract · ${operation.method.toUpperCase()} ${operation.path} ↓` : `API contract · ${operationId} ↓`);
+              link.href = `#${operationId}`;
+              link.dataset.apiOperation = operationId;
+              references.append(link);
+            }
+            for (const methodId of item.calls || []) {
+              const calledMethod = spec['x-frontend-methods'].find(value => value.id === methodId);
+              if (!calledMethod) continue;
+              const link = make('a', '', `Uses · ${calledMethod.name} ↓`);
+              link.href = `#frontend-method-${methodId}`;
+              link.dataset.frontendMethod = methodId;
+              references.append(link);
+            }
+            if (references.childElementCount) card.append(references);
+            const source = make('a', 'python-handler', `TypeScript source · ${item.source} ↗`);
+            source.href = item.url; source.target = '_blank'; source.rel = 'noopener noreferrer'; card.append(source);
+          } else if (view === 'releases') {
+            card.className = 'release-card';
+            const heading = make('div', 'release-header');
+            heading.append(make('span', 'release-version', `${item.version} · ${item.date}`), make('span', 'release-badge', item.category));
+            const body = make('div', 'release-body');
+            body.append(make('h3', '', item.title), make('p', '', item.summary));
+            const endpoints = make('div', 'release-endpoints');
+            item.endpoints.forEach(endpoint => endpoints.append(make('code', '', endpoint)));
+            body.append(endpoints, make('p', '', item.details));
+            if (item.diagnostics.length) {
+              const list = make('ul', 'release-list');
+              item.diagnostics.forEach(diagnostic => {
+                const entry = make('li');
+                entry.append(make('span', 'release-signal', `${diagnostic.signal} · `), document.createTextNode(diagnostic.meaning));
+                list.append(entry);
+              });
+              body.append(list);
+            }
+            body.append(make('p', 'compatibility', `Compatibility · ${item.compatibility}`));
+            card.append(heading, body);
           } else {
-            card.append(make('div', 'method-name', item.name), make('p', '', item.summary), make('span', 'frontend', `Source · ${item.source}`));
+            card.append(make('div', 'error-signal', item.signal), make('p', '', item.meaning), make('p', 'error-action', `What to check · ${item.action}`));
+            card.append(make('div', 'error-signal', item.signal), make('p', '', item.meaning), make('p', 'error-action', `What to check · ${item.action}`));
           }
           grid.append(card);
         }
@@ -113,13 +334,78 @@
     }
     document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {
       view = button.dataset.view;
+      history.replaceState(null, '', `#${view === 'methods' ? 'backend-methods' : view === 'models' ? 'data-models' : view === 'serializers' ? 'serializers' : view}`);
       document.querySelectorAll('[data-view]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       render();
     }));
+    content.addEventListener('click', event => {
+      const apiLink = event.target.closest('[data-api-operation]');
+      if (apiLink) {
+        event.preventDefault();
+        view = 'backend';
+        search.value = '';
+        history.replaceState(null, '', `#${apiLink.dataset.apiOperation}`);
+        document.querySelectorAll('[data-view]').forEach(item => item.setAttribute('aria-pressed', String(item.dataset.view === view)));
+        render();
+        requestAnimationFrame(() => document.getElementById(apiLink.dataset.apiOperation)?.scrollIntoView({behavior:'smooth', block:'start'}));
+        return;
+      }
+      const frontendLink = event.target.closest('[data-frontend-method]');
+      if (frontendLink) {
+        event.preventDefault();
+        view = 'frontend';
+        search.value = '';
+        history.replaceState(null, '', `#frontend-method-${frontendLink.dataset.frontendMethod}`);
+        document.querySelectorAll('[data-view]').forEach(item => item.setAttribute('aria-pressed', String(item.dataset.view === view)));
+        render();
+        requestAnimationFrame(() => document.getElementById(`frontend-method-${frontendLink.dataset.frontendMethod}`)?.scrollIntoView({behavior:'smooth', block:'start'}));
+        return;
+      }
+      const serializerLink = event.target.closest('[data-serializer]');
+      if (serializerLink) {
+        event.preventDefault();
+        view = 'serializers';
+        search.value = '';
+        history.replaceState(null, '', `#serializer-${serializerLink.dataset.serializer}`);
+        document.querySelectorAll('[data-view]').forEach(item => item.setAttribute('aria-pressed', String(item.dataset.view === view)));
+        render();
+        requestAnimationFrame(() => document.getElementById(`serializer-${serializerLink.dataset.serializer}`)?.scrollIntoView({behavior:'smooth', block:'start'}));
+        return;
+      }
+      const link = event.target.closest('[data-backend-method]');
+      if (!link) return;
+      event.preventDefault();
+      view = 'methods';
+      search.value = '';
+      history.replaceState(null, '', `#backend-method-${link.dataset.backendMethod}`);
+      document.querySelectorAll('[data-view]').forEach(item => item.setAttribute('aria-pressed', String(item.dataset.view === view)));
+      render();
+      requestAnimationFrame(() => document.getElementById(`backend-method-${link.dataset.backendMethod}`)?.scrollIntoView({behavior:'smooth', block:'start'}));
+    });
     search.addEventListener('input', render);
     fetch('/api-reference.json', {headers: {Accept: 'application/json'}})
       .then(response => { if (!response.ok) throw new Error(); return response.json(); })
-      .then(data => { spec = data; render(); })
+      .then(data => {
+        spec = data;
+        const requestCount = Object.values(spec.paths).reduce((sum, methods) => sum + Object.keys(methods).length, 0);
+        const methodCount = (spec['x-frontend-methods'] || []).length;
+        const backendEntries = spec['x-python-methods'] || [];
+        const apiMethodCount = backendEntries.filter(item => item.kind === 'handler').length;
+        const pageHandlerCount = backendEntries.filter(item => item.kind === 'function').length;
+        const frameworkHandlerCount = backendEntries.filter(item => item.kind === 'framework').length;
+        document.getElementById('method-counts').textContent = `This reference includes ${requestCount} server requests, ${apiMethodCount} API view methods, ${pageHandlerCount} routed page function, ${frameworkHandlerCount} framework-provided token handlers, ${(spec['x-python-helpers'] || []).length} supporting backend methods and functions, ${methodCount} frontend methods and helpers, ${(spec['x-data-models'] || []).length} data models, and ${(spec['x-serializers'] || []).length} serializers.`;
+        const initialHash = location.hash.slice(1);
+        if (initialHash.startsWith('backend-method-')) view = 'methods';
+        else if (initialHash.startsWith('frontend-method-')) view = 'frontend';
+        else if (initialHash.startsWith('serializer-')) view = 'serializers';
+        else if (initialHash === 'data-models') view = 'models';
+        else if (initialHash === 'serializers') view = 'serializers';
+        document.querySelectorAll('[data-view]').forEach(item => item.setAttribute('aria-pressed', String(item.dataset.view === view)));
+        render();
+        if (initialHash.startsWith('backend-method-')) requestAnimationFrame(() => document.getElementById(initialHash)?.scrollIntoView());
+        if (initialHash.startsWith('frontend-method-')) requestAnimationFrame(() => document.getElementById(initialHash)?.scrollIntoView());
+        if (initialHash.startsWith('serializer-') || initialHash.startsWith('api-')) requestAnimationFrame(() => document.getElementById(initialHash)?.scrollIntoView());
+      })
       .catch(() => { content.className = 'empty'; content.textContent = 'The reference could not be loaded. Please refresh this page.'; });
   </script>
 </body>

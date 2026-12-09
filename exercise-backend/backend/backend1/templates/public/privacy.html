@@ -1,0 +1,23 @@
+{% extends 'public/base.html' %}
+{% block title %}Privacy policy{% endblock %}
+{% block content %}
+<h1>Privacy policy</h1><p class="note">Effective November 13, 2026</p>
+<p>This policy explains how Exercise Plus handles information when you use the app and its hosted service. Contact <a class="contact" href="mailto:{{ contact_email }}">{{ contact_email }}</a> with privacy questions or requests.</p>
+<h2>Information you provide</h2>
+<ul><li><strong>Account information:</strong> email address, username, authentication information, and optional phone number. Passwords are stored as hashes. Apple sign-in uses information supplied by Apple to authenticate your account.</li>
+<li><strong>Profile and fitness information:</strong> optional profile photo, height, current and goal weight, saved exercises, custom workouts, calendar plans and app streak.</li>
+<li><strong>Messages and support:</strong> text you send to Exercise Bot or include in a support or issue report.</li></ul>
+<h2>How information is used</h2>
+<p>The service uses this information to sign you in, display and edit your profile, save and plan workouts, provide requested recommendations, send account verification or password-reset emails, and respond to support requests. Hosting services process request information such as IP addresses, timestamps and error logs to operate and protect the service.</p>
+<h2>Exercise Bot and OpenAI</h2>
+<p>Before sending a chat in the current app, Exercise Bot asks your permission to share it with OpenAI. After you allow sharing, your message, recent conversation history and a pseudonymous account identifier are sent through the Exercise Plus backend to OpenAI to generate a reply. Personal information you type into a message is included. Profile fields and photos are not automatically added to chat requests. The backend requests that generated responses are not stored by the API; OpenAI may still process or retain data under its service policies.</p>
+<p>You may decline and continue using the exercise library and calendar. Clearing the conversation or changing accounts resets the app's chat-sharing permission. Avoid including sensitive information. AI replies may be inaccurate and are general fitness information, not medical advice. See <a href="https://openai.com/policies/privacy-policy/">OpenAI's privacy policy</a>.</p>
+<h2>Service providers and optional connections</h2>
+<p>The backend is hosted on Heroku. Uploaded images are stored in Amazon S3 and made available using temporary viewing links. Email services deliver account messages. If you connect Spotify, Spotify processes authorization and playback requests; the service stores connection credentials to support that optional feature. Apple processes Apple sign-in when selected. These providers process information according to their own service policies. Exercise Plus does not include advertising or cross-app tracking features in this release.</p>
+<h2>Sharing and profile controls</h2>
+<p>Your information is used to provide the requested service and is shared with the providers needed for those features. Public profile and workout visibility depends on your privacy settings and any public features you choose to use. You can change profile privacy and searchability in Settings. Do not upload information you do not want associated with your account.</p>
+<h2>Retention, corrections and deletion</h2>
+<p>Account and workout records are retained while needed to provide the service. You can correct profile information in Edit Profile and delete your account in Settings using Delete Profile. Service logs, uploaded files and backups may require separate operational cleanup or retention. Contact the email above to request access, correction or removal of information, including uploaded files, or if you cannot sign in. Provider retention practices may also apply to information already processed by them.</p>
+<h2>Security and policy updates</h2>
+<p>The app uses HTTPS for its hosted API and authenticated access for account operations. No method of transmission or storage is completely secure. This page will be updated when the app's information practices change; the effective date appears above.</p>
+{% endblock %}
