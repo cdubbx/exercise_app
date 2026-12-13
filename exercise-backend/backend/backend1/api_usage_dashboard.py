@@ -15,8 +15,12 @@ from .models import ApiRequestDaily
 
 
 class ApiUsageFilters(forms.Form):
-    start = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}))
-    end = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}))
+    start = forms.DateField(
+        required=False, widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+    )
+    end = forms.DateField(
+        required=False, widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+    )
     endpoint = forms.CharField(required=False, max_length=200, label="Endpoint contains")
     method = forms.ChoiceField(required=False, choices=[("", "All"), *((method, method) for method in METHODS)])
     status = forms.IntegerField(required=False, min_value=100, max_value=599, label="HTTP status")

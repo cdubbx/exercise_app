@@ -1,0 +1,46 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'backend1/analytics.css' %}">
+{% endblock %}
+
+{% block breadcrumbs %}
+  <div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> &rsaquo; {{ title }}</div>
+{% endblock %}
+
+{% block content %}
+<div class="analytics">
+  <nav class="analytics-tabs" aria-label="Analytics reports">
+    <a href="{% url 'analytics-dashboard' %}"{% if request.resolver_match.url_name == 'analytics-dashboard' %} aria-current="page"{% endif %}>Usage analytics</a>
+    <a href="{% url 'api-usage-dashboard' %}"{% if request.resolver_match.url_name == 'api-usage-dashboard' %} aria-current="page"{% endif %}>API request report</a>
+  </nav>
+
+  <p class="analytics-intro">{% block report_description %}{% endblock %}</p>
+
+  <form method="get" class="analytics-panel">
+    <fieldset>
+      <legend>Filters</legend>
+      {{ form.non_field_errors }}
+      <div class="analytics-filters">
+        {% for field in form %}
+          <div>
+            {{ field.label_tag }}
+            {{ field }}
+            {{ field.errors }}
+          </div>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="analytics-actions">
+      <button type="submit" class="button">Apply filters</button>
+      <a href="{{ request.path }}">Clear filters</a>
+    </div>
+  </form>
+
+  {% if not form.errors %}
+    {% block report_content %}{% endblock %}
+  {% endif %}
+</div>
+{% endblock %}

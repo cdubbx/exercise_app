@@ -16,8 +16,12 @@ from .models import AnalyticsEvent, User
 
 
 class DashboardFilters(forms.Form):
-    start = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}))
-    end = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}))
+    start = forms.DateField(
+        required=False, widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+    )
+    end = forms.DateField(
+        required=False, widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+    )
     user = forms.UUIDField(required=False, label="User ID")
     session = forms.UUIDField(required=False, label="Session ID")
     feature = forms.ChoiceField(required=False, choices=[("", "All"), *((x, x.replace("_", " ").title()) for x in FEATURES)])

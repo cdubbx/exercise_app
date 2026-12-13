@@ -91,6 +91,9 @@ class AnalyticsTests(TestCase):
         self.assertEqual(response.context["features"][0]["completion"], 100)
         self.assertEqual(len(response.context["timeline"]), 3)
         self.assertContains(response, "Daily activity and duration and feature adoption")
+        self.assertContains(response, 'aria-current="page">Usage analytics')
+        self.assertContains(response, "backend1/analytics.css")
+        self.assertContains(response, 'type="date"')
         self.assertEqual(self.client.get(self.dashboard, {"user": "bad"}).status_code, 400)
 
     def test_expired_history_is_hidden_and_pruned(self):

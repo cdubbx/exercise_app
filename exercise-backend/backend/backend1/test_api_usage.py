@@ -59,6 +59,9 @@ class ApiUsageTests(TestCase):
         self.assertEqual(result.context["totals"]["server_errors"], 1)
         self.assertEqual(result.context["average"], 30)
         self.assertContains(result, "api/login/")
+        self.assertContains(result, 'aria-current="page">API request report')
+        self.assertContains(result, "backend1/analytics.css")
+        self.assertContains(result, 'type="date"')
         self.assertNotContains(result, "api/exercises/")
 
     def test_storage_failure_preserves_original_response(self):

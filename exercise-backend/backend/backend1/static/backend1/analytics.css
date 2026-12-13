@@ -1,0 +1,203 @@
+.analytics {
+  --report-radius: 8px;
+  --report-space: 16px;
+  container-type: inline-size;
+  display: grid;
+  gap: var(--report-space);
+  max-inline-size: 86rem;
+  min-inline-size: 0;
+}
+
+.analytics-intro,
+.analytics-window {
+  color: var(--body-quiet-color);
+  margin: 0;
+}
+
+.analytics-tabs,
+.analytics-actions,
+.analytics-pagination {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.analytics-tabs {
+  border-block-end: 1px solid var(--border-color);
+}
+
+.analytics-tabs a {
+  border-block-end: 2px solid transparent;
+  display: block;
+  padding: 8px 10px;
+}
+
+.analytics-tabs a[aria-current="page"] {
+  border-color: var(--link-fg);
+  color: var(--body-fg);
+  font-weight: 600;
+}
+
+.analytics-panel,
+.analytics-metrics > div {
+  background: var(--body-bg);
+  border: 1px solid var(--border-color);
+  border-radius: var(--report-radius);
+  min-inline-size: 0;
+  padding: var(--report-space);
+}
+
+.analytics-panel h2,
+.analytics-panel legend {
+  color: var(--body-fg);
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.analytics-panel fieldset {
+  border: 0;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 0;
+}
+
+.analytics-filters,
+.analytics-metrics {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+
+.analytics-filters label {
+  display: block;
+  font-weight: 600;
+  margin-block-end: 4px;
+}
+
+.analytics-filters input,
+.analytics-filters select {
+  background: var(--body-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  box-sizing: border-box;
+  color: var(--body-fg);
+  inline-size: 100%;
+  margin: 0;
+  min-block-size: 36px;
+  padding-inline: 8px;
+}
+
+.analytics-actions {
+  margin-block-start: 12px;
+}
+
+.analytics-actions button {
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  min-block-size: 36px;
+  padding-inline: 12px;
+}
+
+.analytics a:focus-visible,
+.analytics button:focus-visible,
+.analytics input:focus-visible,
+.analytics select:focus-visible,
+.analytics-table-wrap:focus-visible {
+  outline: 2px solid var(--link-fg);
+  outline-offset: 2px;
+}
+
+.analytics-metrics {
+  margin: 0;
+}
+
+.analytics-metrics--usage {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.analytics-metrics--usage > :last-child {
+  grid-column: span 2;
+}
+
+@container (max-width: 48rem) {
+  .analytics-metrics--usage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 19rem) {
+  .analytics-metrics--usage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .analytics-metrics--usage > :last-child {
+    grid-column: auto;
+  }
+}
+
+.analytics-metrics > div {
+  background: var(--darkened-bg);
+}
+
+.analytics-metrics dt {
+  color: var(--body-quiet-color);
+  margin-block-end: 6px;
+}
+
+.analytics-metrics dd {
+  color: var(--body-fg);
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.analytics-table-wrap {
+  overflow: auto;
+}
+
+.analytics-trends {
+  max-block-size: 27rem;
+}
+
+.analytics table {
+  inline-size: 100%;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.analytics thead th {
+  background: var(--darkened-bg);
+  position: sticky;
+  top: 0;
+}
+
+.analytics th,
+.analytics td {
+  padding: 9px 10px;
+}
+
+.analytics :is(th, td):first-child {
+  padding-inline-start: 12px;
+}
+
+.analytics-number {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.analytics meter {
+  inline-size: 64px;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+}
+
+.analytics-pagination {
+  color: var(--body-quiet-color);
+  margin: 12px 0 0;
+}

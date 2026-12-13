@@ -1,30 +1,21 @@
-{% extends "admin/base_site.html" %}
-{% block breadcrumbs %}
-<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> &rsaquo; Usage analytics</div>
-{% endblock %}
-{% block content %}
-<p><a href="{% url 'api-usage-dashboard' %}">API request report</a></p>
-<form method="get">
-  <fieldset class="module aligned">
-    <legend>Filters</legend>
-    {% for field in form %}<div class="form-row">{{ field.errors }}{{ field.label_tag }} {{ field }}</div>{% endfor %}
-  </fieldset>
-  <p><button type="submit">Apply filters</button> <a href="{% url 'analytics-dashboard' %}">Clear filters</a></p>
-</form>
-{% if not form.errors %}
-<p>Showing {{ window_start }} through {{ window_end }}. Earliest retained day {{ earliest }}. Times and daily boundaries use UTC.</p>
-<dl>
-  <dt>Total registered users</dt><dd>{{ registered }}</dd>
-  <dt>Active users in selected period</dt><dd>{{ active }}</dd>
-  <dt>Active users in last 1 / 7 / 30 days of selection</dt><dd>{{ daily_users }} / {{ weekly_users }} / {{ monthly_users }}</dd>
-  <dt>Sessions</dt><dd>{{ sessions }}</dd>
-  <dt>Total / average active minutes per session</dt><dd>{{ total_minutes }} / {{ average_minutes }}</dd>
-  <dt>Last activity in selection</dt><dd>{{ last_active|default:"No activity" }}</dd>
-  <dt>Users who returned after seven days</dt><dd>{{ retained_users }} of {{ eligible_users }} eligible users</dd>
+{% extends "admin/analytics_base.html" %}
+{% block report_description %}Feature activity from users who opted in. The registered-user total covers all accounts.{% endblock %}
+{% block report_content %}
+<p class="analytics-window">Showing {{ window_start }} through {{ window_end }}. Earliest retained day {{ earliest }}. Times and daily boundaries use UTC.</p>
+<dl class="analytics-metrics analytics-metrics--usage">
+  <div><dt>Total registered users</dt><dd>{{ registered }}</dd></div>
+  <div><dt>Active users in selected period</dt><dd>{{ active }}</dd></div>
+  <div><dt>Active users in last 1 / 7 / 30 days of selection</dt><dd>{{ daily_users }} / {{ weekly_users }} / {{ monthly_users }}</dd></div>
+  <div><dt>Sessions</dt><dd>{{ sessions }}</dd></div>
+  <div><dt>Total / average active minutes per session</dt><dd>{{ total_minutes }} / {{ average_minutes }}</dd></div>
+  <div><dt>Last activity in selection</dt><dd>{{ last_active|default:"No activity" }}</dd></div>
+  <div><dt>Users who returned after seven days</dt><dd>{{ retained_users }} of {{ eligible_users }} eligible users</dd></div>
 </dl>
-<h2>Feature use, most to least used</h2>
+<section class="analytics-panel" aria-labelledby="feature-use">
+<h2 id="feature-use">Feature use, most to least used</h2>
+<div class="analytics-table-wrap" role="region" aria-labelledby="feature-use" tabindex="0">
 <table>
-<thead><tr><th>Feature</th><th>Events</th><th>Unique users</th><th>Adoption</th><th>Minutes per user</th><th>Completed interactions</th></tr></thead>
+<thead><tr><th scope="col">Feature</th><th scope="col">Events</th><th scope="col">Unique users</th><th scope="col">Adoption</th><th scope="col">Minutes per user</th><th scope="col">Completed interactions</th></tr></thead>
 <tbody>
 {% for row in features %}<tr><th scope="row"><a href="{{ row.link }}">{{ row.name }}</a></th>
 <td><meter min="0" max="{{ max_uses }}" value="{{ row.uses }}" aria-label="{{ row.name }} event count"></meter> {{ row.uses }}</td>
@@ -32,29 +23,38 @@
 <td>{% if row.completion != None %}{{ row.completion }}%{% else %}&mdash;{% endif %}</td></tr>{% endfor %}
 </tbody>
 </table>
-<h2>Daily activity and duration{% if show_adoption %} and feature adoption{% endif %}</h2>
+</div>
+</section>
+<section class="analytics-panel" aria-labelledby="daily-activity">
+<h2 id="daily-activity">Daily activity and duration{% if show_adoption %} and feature adoption{% endif %}</h2>
+<div class="analytics-table-wrap analytics-trends" role="region" aria-labelledby="daily-activity" tabindex="0">
 <table>
-<thead><tr><th>Date</th><th>Active users</th><th>Active minutes</th>{% if show_adoption %}<th>Feature adoption</th>{% endif %}</tr></thead>
+<thead><tr><th scope="col">Date</th><th scope="col">Active users</th><th scope="col">Active minutes</th>{% if show_adoption %}<th scope="col">Feature adoption</th>{% endif %}</tr></thead>
 <tbody>{% for row in trends %}<tr><th scope="row">{{ row.date }}</th>
 <td><meter min="0" max="{{ max_users }}" value="{{ row.users }}" aria-label="Active users for {{ row.date }}"></meter> {{ row.users }}</td>
 <td><meter min="0" max="{{ max_minutes }}" value="{{ row.minutes }}" aria-label="Active minutes for {{ row.date }}"></meter> {{ row.minutes }}</td>{% if show_adoption %}<td>
 {% if row.adoption != None %}<meter min="0" max="100" value="{{ row.adoption }}" aria-label="Feature adoption for {{ row.date }}"></meter> {{ row.adoption }}%{% endif %}
 </td>{% endif %}</tr>
-{% empty %}<tr><td colspan="3">No activity in this date range.</td></tr>{% endfor %}</tbody>
+{% empty %}<tr><td colspan="{% if show_adoption %}4{% else %}3{% endif %}">No activity in this date range.</td></tr>{% endfor %}</tbody>
 </table>
-<h2>Event timeline</h2>
+</div>
+</section>
+<section class="analytics-panel" aria-labelledby="event-timeline">
+<h2 id="event-timeline">Event timeline</h2>
+<div class="analytics-table-wrap" role="region" aria-labelledby="event-timeline" tabindex="0">
 <table>
-<thead><tr><th>Time</th><th>User ID</th><th>Session</th><th>Feature</th><th>Event</th><th>Action</th><th>Screen</th><th>Duration (ms)</th><th>Outcome</th><th>Version</th><th>Platform</th></tr></thead>
+<thead><tr><th scope="col">Time</th><th scope="col">User ID</th><th scope="col">Session</th><th scope="col">Feature</th><th scope="col">Event</th><th scope="col">Action</th><th scope="col">Screen</th><th scope="col">Duration (ms)</th><th scope="col">Outcome</th><th scope="col">Version</th><th scope="col">Platform</th></tr></thead>
 <tbody>{% for event in timeline %}<tr>
 <td>{{ event.occurred_at }}</td><td><a href="{{ event.user_link }}">{{ event.user_id }}</a></td><td><a href="{{ event.session_link }}">{{ event.session.client_id }}</a></td>
 <td>{{ event.feature }}</td><td>{{ event.name }}</td><td>{{ event.action }}</td><td>{{ event.screen }}</td>
 <td>{{ event.duration_ms|default_if_none:"" }}</td><td>{{ event.outcome }}</td><td>{{ event.app_version }}</td><td>{{ event.platform }}</td></tr>
 {% empty %}<tr><td colspan="11">No events match these filters.</td></tr>{% endfor %}</tbody>
 </table>
-<p>
+</div>
+<p class="analytics-pagination" aria-label="Event timeline pages">
 {% if timeline.has_previous %}<a href="?{{ paging }}&amp;page={{ timeline.previous_page_number }}">Previous</a>{% endif %}
 Page {{ timeline.number }} of {{ timeline.paginator.num_pages }}
 {% if timeline.has_next %}<a href="?{{ paging }}&amp;page={{ timeline.next_page_number }}">Next</a>{% endif %}
 </p>
-{% endif %}
+</section>
 {% endblock %}
