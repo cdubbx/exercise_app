@@ -1,7 +1,7 @@
 import React from 'react';
 import {afterEach, beforeEach, expect, jest, test} from '@jest/globals';
 import renderer, {act} from 'react-test-renderer';
-import {Alert, Linking, Pressable, Text, TouchableOpacity} from 'react-native';
+import {Alert, Linking, StyleSheet, Text, TouchableOpacity} from 'react-native';
 import Settings from '../screens/Settings';
 import {UsageAnalyticsPreference} from '../context/UsageAnalyticsPreference';
 import {openTab} from '../services/navigation';
@@ -55,12 +55,16 @@ test('usage analytics shows a visible opt-in control and the saved sharing state
   const hasText = (label: string) =>
     tree.root.findAllByType(Text).some(text => text.props.children === label);
 
-  const toggle = () => tree.root.findAllByType(Pressable).find(
+  const toggle = () => tree.root.findAllByType(TouchableOpacity).find(
     node => node.props.accessibilityRole === 'switch',
   )!;
 
   showPreference(false);
   expect(toggle().props.accessibilityState.checked).toBe(false);
+  expect(StyleSheet.flatten(toggle().props.style)).toMatchObject({
+    backgroundColor: 'white',
+    paddingHorizontal: 20,
+  });
   expect(hasText('Sharing off')).toBe(true);
   expect(setEnabled).not.toHaveBeenCalled();
 

@@ -5,7 +5,6 @@ import {useUsageAnalyticsPreference} from '../context/UsageAnalyticsPreference';
 import {openTab} from '../services/navigation';
 import {
   StyleSheet,
-  Pressable,
   Text,
   TouchableOpacity,
   View,
@@ -80,31 +79,31 @@ const Settings: React.FC<SettingsProp> = ({navigation}) => {
 
       {spotifyEnabled && <View style={{width: '100%', paddingHorizontal: 20, marginBottom: 16}}><SpotifyPlayer settings /></View>}
       <Stack style={styles.toggleVStack}>
-        {analytics && <View style={styles.analyticsSetting}>
-          <Pressable
+        {analytics && (
+          <TouchableOpacity
             accessibilityRole="switch"
             accessibilityLabel="Share usage analytics"
             accessibilityHint="Share which features you use and for how long. Usage is linked to your account."
             accessibilityState={{checked: analytics.enabled, disabled: analytics.saving, busy: analytics.saving}}
             disabled={analytics.saving}
             onPress={() => analytics.setEnabled(!analytics.enabled)}
-            style={({pressed}) => [styles.analyticsTitle, pressed && styles.analyticsPressed]}>
-            <View style={styles.analyticsLabels}>
-              <Text style={styles.analyticsHeading}>Usage analytics</Text>
+            style={[styles.toggleStack, styles.analyticsSetting]}>
+            <View style={styles.analyticsTitle}>
+              <Text style={styles.analyticsLabel}>Usage analytics</Text>
               <Text style={styles.analyticsStatus} accessibilityLiveRegion="polite">
                 {analytics.saving ? 'Saving preference…' : analyticsStatus}
               </Text>
+              <View
+                style={[styles.analyticsTrack, analytics.enabled && styles.analyticsTrackOn]}
+                importantForAccessibility="no-hide-descendants">
+                <View style={styles.analyticsThumb} />
+              </View>
             </View>
-            <View
-              style={[styles.analyticsTrack, analytics.enabled && styles.analyticsTrackOn]}
-              importantForAccessibility="no-hide-descendants">
-              <View style={styles.analyticsThumb} />
-            </View>
-          </Pressable>
-          <Text style={styles.analyticsDetail}>
-            Optional. Share which features you use and for how long. Usage is linked to your account.
-          </Text>
-        </View>}
+            <Text style={styles.analyticsDetail}>
+              Optional. Share which features you use and for how long. Usage is linked to your account.
+            </Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity accessibilityRole="link" onPress={() => { void openHelpPage('privacy'); }}>
           <HStack style={styles.toggleStack}><Text>Privacy policy</Text><Ionicons name="open-outline" size={24} /></HStack>
         </TouchableOpacity>
@@ -193,29 +192,21 @@ const styles = StyleSheet.create({
     width: '100%',
     justifyContent: 'space-between',
   },
-  analyticsSetting: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    marginHorizontal: 20,
-    padding: 16,
-    gap: 10,
-  },
-  analyticsTitle: {flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 48},
-  analyticsPressed: {opacity: 0.75},
+  analyticsSetting: {alignItems: 'stretch', gap: 4},
+  analyticsTitle: {flexDirection: 'row', alignItems: 'center', gap: 10},
+  analyticsLabel: {flex: 1},
+  analyticsStatus: {color: '#555', fontSize: 12, maxWidth: '34%'},
+  analyticsDetail: {color: '#555', fontSize: 12, lineHeight: 18},
   analyticsTrack: {
-    width: 52,
-    height: 32,
-    borderRadius: 16,
-    paddingHorizontal: 4,
+    width: 44,
+    height: 26,
+    borderRadius: 13,
+    paddingHorizontal: 3,
     justifyContent: 'center',
     backgroundColor: '#6B7280',
   },
-  analyticsTrackOn: {alignItems: 'flex-end', backgroundColor: '#117448'},
-  analyticsThumb: {width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF'},
-  analyticsLabels: {flex: 1, gap: 4},
-  analyticsHeading: {color: '#111827', fontSize: 16, fontWeight: '600'},
-  analyticsStatus: {color: '#374151', fontWeight: '500'},
-  analyticsDetail: {color: '#4B5563', lineHeight: 20},
+  analyticsTrackOn: {alignItems: 'flex-end', backgroundColor: '#111'},
+  analyticsThumb: {width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF'},
   toggleVStack: {
     gap: 10,
     width: '100%',
