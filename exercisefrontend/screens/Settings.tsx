@@ -35,6 +35,7 @@ interface SettingsProp {
 const Settings: React.FC<SettingsProp> = ({navigation}) => {
   const spotifyEnabled = useSpotify()?.enabled === true;
   const analytics = useUsageAnalyticsPreference();
+  const analyticsStatus = analytics?.enabled ? 'Sharing on' : 'Sharing off';
   const {logout} = useLogout();
   const {deleteProfile} = useDeleteProfile();
   const tour = useWalkThrough();
@@ -80,18 +81,28 @@ const Settings: React.FC<SettingsProp> = ({navigation}) => {
       {spotifyEnabled && <View style={{width: '100%', paddingHorizontal: 20, marginBottom: 16}}><SpotifyPlayer settings /></View>}
       <Stack style={styles.toggleVStack}>
         {analytics && <View style={styles.analyticsSetting}>
-          <HStack style={styles.analyticsTitle}>
-            <Text>Share usage analytics</Text>
+          <View style={styles.analyticsTitle}>
+            <View style={styles.analyticsLabels}>
+              <Text style={styles.analyticsHeading}>Usage analytics</Text>
+              <Text style={styles.analyticsStatus} accessibilityLiveRegion="polite">
+                {analytics.saving ? 'Saving preference…' : analyticsStatus}
+              </Text>
+            </View>
             <Switch
               accessibilityLabel="Share usage analytics"
+              accessibilityHint="Share which features you use and for how long. Usage is linked to your account."
+              accessibilityState={{busy: analytics.saving}}
+              hitSlop={8}
+              ios_backgroundColor="#6B7280"
+              trackColor={{false: '#6B7280', true: '#117448'}}
+              thumbColor="#FFFFFF"
               value={analytics.enabled}
               disabled={analytics.saving}
               onValueChange={analytics.setEnabled}
             />
-          </HStack>
+          </View>
           <Text style={styles.analyticsDetail}>
-            Help improve Exercise Plus by sharing which features you use and how long you use them.
-            This activity is linked to your account. You can turn sharing off at any time.
+            Optional. Share which features you use and for how long. Usage is linked to your account.
           </Text>
         </View>}
         <TouchableOpacity accessibilityRole="link" onPress={() => { void openHelpPage('privacy'); }}>
@@ -182,9 +193,18 @@ const styles = StyleSheet.create({
     width: '100%',
     justifyContent: 'space-between',
   },
-  analyticsSetting: {backgroundColor: 'white', paddingHorizontal: 20, paddingVertical: 10, gap: 6},
-  analyticsTitle: {alignItems: 'center', justifyContent: 'space-between'},
-  analyticsDetail: {color: '#444', lineHeight: 20},
+  analyticsSetting: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    marginHorizontal: 20,
+    padding: 16,
+    gap: 10,
+  },
+  analyticsTitle: {flexDirection: 'row', alignItems: 'center', gap: 16},
+  analyticsLabels: {flex: 1, gap: 4},
+  analyticsHeading: {color: '#111827', fontSize: 16, fontWeight: '600'},
+  analyticsStatus: {color: '#374151', fontWeight: '500'},
+  analyticsDetail: {color: '#4B5563', lineHeight: 20},
   toggleVStack: {
     gap: 10,
     width: '100%',

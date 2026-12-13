@@ -1,8 +1,9 @@
 import React from 'react';
 import {afterEach, beforeEach, expect, jest, test} from '@jest/globals';
 import renderer, {act} from 'react-test-renderer';
-import {Alert, Linking, Text, TouchableOpacity} from 'react-native';
+import {Alert, Linking, Switch, Text, TouchableOpacity} from 'react-native';
 import Settings from '../screens/Settings';
+import {UsageAnalyticsPreference} from '../context/UsageAnalyticsPreference';
 import {openTab} from '../services/navigation';
 const mockReplay = jest.fn<() => Promise<void>>();
 jest.mock('../services/api', () => ({API_URL: 'https://exercise.example/api'}));
@@ -38,4 +39,39 @@ test('a replay storage failure reports the problem without leaving Settings', as
   await act(async () => { await replay.props.onPress(); });
   expect(openTab).not.toHaveBeenCalled();
   expect(Alert.alert).toHaveBeenCalledWith('Could not restart tutorial', 'Please try again.');
+});
+
+test('usage analytics shows a visible opt-in control and the saved sharing state', () => {
+  const setEnabled = jest.fn();
+  const showPreference = (enabled: boolean, saving = false) => {
+    act(() => {
+      tree.update(
+        <UsageAnalyticsPreference.Provider value={{enabled, saving, setEnabled}}>
+          <Settings navigation={{goBack: jest.fn()} as any} />
+        </UsageAnalyticsPreference.Provider>,
+      );
+    });
+  };
+  const hasText = (label: string) =>
+    tree.root.findAllByType(Text).some(text => text.props.children === label);
+
+  showPreference(false);
+  const toggle = tree.root.findByType(Switch);
+  expect(toggle.props.value).toBe(false);
+  expect(toggle.props.ios_backgroundColor).toBe(toggle.props.trackColor.false);
+  expect(hasText('Sharing off')).toBe(true);
+  expect(setEnabled).not.toHaveBeenCalled();
+
+  act(() => toggle.props.onValueChange(true));
+  expect(setEnabled).toHaveBeenLastCalledWith(true);
+
+  showPreference(false, true);
+  expect(tree.root.findByType(Switch).props.disabled).toBe(true);
+  expect(hasText('Saving preference…')).toBe(true);
+
+  showPreference(true);
+  expect(tree.root.findByType(Switch).props.value).toBe(true);
+  expect(hasText('Sharing on')).toBe(true);
+  act(() => tree.root.findByType(Switch).props.onValueChange(false));
+  expect(setEnabled).toHaveBeenLastCalledWith(false);
 });
