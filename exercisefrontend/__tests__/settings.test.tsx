@@ -1,7 +1,7 @@
 import React from 'react';
 import {afterEach, beforeEach, expect, jest, test} from '@jest/globals';
 import renderer, {act} from 'react-test-renderer';
-import {Alert, Linking, Switch, Text, TouchableOpacity} from 'react-native';
+import {Alert, Linking, Pressable, Text, TouchableOpacity} from 'react-native';
 import Settings from '../screens/Settings';
 import {UsageAnalyticsPreference} from '../context/UsageAnalyticsPreference';
 import {openTab} from '../services/navigation';
@@ -55,23 +55,25 @@ test('usage analytics shows a visible opt-in control and the saved sharing state
   const hasText = (label: string) =>
     tree.root.findAllByType(Text).some(text => text.props.children === label);
 
+  const toggle = () => tree.root.findAllByType(Pressable).find(
+    node => node.props.accessibilityRole === 'switch',
+  )!;
+
   showPreference(false);
-  const toggle = tree.root.findByType(Switch);
-  expect(toggle.props.value).toBe(false);
-  expect(toggle.props.ios_backgroundColor).toBe(toggle.props.trackColor.false);
+  expect(toggle().props.accessibilityState.checked).toBe(false);
   expect(hasText('Sharing off')).toBe(true);
   expect(setEnabled).not.toHaveBeenCalled();
 
-  act(() => toggle.props.onValueChange(true));
+  act(() => toggle().props.onPress());
   expect(setEnabled).toHaveBeenLastCalledWith(true);
 
   showPreference(false, true);
-  expect(tree.root.findByType(Switch).props.disabled).toBe(true);
+  expect(toggle().props.disabled).toBe(true);
   expect(hasText('Saving preference…')).toBe(true);
 
   showPreference(true);
-  expect(tree.root.findByType(Switch).props.value).toBe(true);
+  expect(toggle().props.accessibilityState.checked).toBe(true);
   expect(hasText('Sharing on')).toBe(true);
-  act(() => tree.root.findByType(Switch).props.onValueChange(false));
+  act(() => toggle().props.onPress());
   expect(setEnabled).toHaveBeenLastCalledWith(false);
 });
