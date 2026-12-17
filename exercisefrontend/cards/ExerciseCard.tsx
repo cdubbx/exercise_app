@@ -6,6 +6,8 @@ import {useSaveWorkOuts, useSetExercise} from '../hooks/exercises';
 import {HomeStackParamList} from '../interfaces/screentypes';
 import {useWalkThrough} from '../utils/TutorialSystemService';
 import {openTab} from '../services/navigation';
+import {phase2Enabled} from '../services/phase2Enabled';
+import ExerciseDemo from '../components/ExerciseDemo';
 
 interface Props {
   navigation: NavigationProp<HomeStackParamList, 'ExerciseCard'>;
@@ -27,6 +29,9 @@ export default function ExerciseCard({route, navigation}: Props) {
   useEffect(() => { revealSave(); }, [revealSave]);
   const {register} = tour;
   const image = Array.isArray(exercise?.img_url) ? exercise.img_url[0] : exercise?.img_url;
+  const demoImages = Array.isArray(exercise?.img_url)
+    ? [...new Set<string>(exercise.img_url.filter((url: unknown): url is string => typeof url === 'string' && /^https?:\/\//i.test(url)))]
+    : [];
   const rawInstructions = exercise?.instructions;
   const instructions = (Array.isArray(rawInstructions) ? rawInstructions.filter(step => typeof step === 'string').join('\n\n') : typeof rawInstructions === 'string' ? rawInstructions : '').replace(/\.(?!\s|$)/g, '. ');
   useEffect(() => { register({id: 'plus-button', order: 5, onActivate: () => openTab('Calendar')}, true); }, [register]);
@@ -61,7 +66,7 @@ export default function ExerciseCard({route, navigation}: Props) {
       <Text style={styles.name}>{exercise?.name || 'Exercise'}</Text><View style={styles.backButton} />
     </View>
     <ScrollView ref={scrollRef} onContentSizeChange={revealSave} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {image ? <Image source={{uri: image, cache: 'default'}} resizeMode="contain" style={styles.image} /> : null}
+      {phase2Enabled && demoImages.length > 1 ? <ExerciseDemo key={String(exercise?.id) + demoImages.join('|')} images={demoImages} name={exercise?.name || 'Exercise'} /> : image ? <Image source={{uri: image, cache: 'default'}} resizeMode="contain" style={styles.image} /> : null}
       <View style={styles.metadata}>
         {[['Category', capitalise(exercise?.category)], ['Equipment', exercise?.equipment ? capitalise(exercise.equipment) : 'No equipment required'],
           ['Muscles', (exercise?.primaryMuscles ?? []).join(', ') || 'Not specified']].map(([label, value]) => <View key={label} style={styles.detailRow}>

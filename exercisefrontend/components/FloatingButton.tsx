@@ -1,4 +1,4 @@
-import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
   Animated,
   Modal,
@@ -29,9 +29,16 @@ const FloatingButton = () => {
   const state = useFloatingButtonState();
   const {isAuthenticated} = useUserContext();
   const {width, height} = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [routeName, setRouteName] = React.useState<string | undefined>();
   const [showActions, setShowActions] = React.useState(false);
   const [showMusic, setShowMusic] = React.useState(false);
+  useEffect(() => {
+    if (!spotifyEnabled) {
+      setShowActions(false);
+      setShowMusic(false);
+    }
+  }, [spotifyEnabled]);
   useEffect(() => {
     const updateRoute = () => setRouteName(navigationRef.getCurrentRoute()?.name);
     updateRoute();
@@ -59,6 +66,7 @@ const FloatingButton = () => {
     return null;
   }
   return (
+    <>
     <Animated.View
       style={[
         styles.floating,
@@ -72,8 +80,8 @@ const FloatingButton = () => {
       <TouchableOpacity
         style={styles.floatingButtonContainer}
         accessibilityRole="button"
-        accessibilityLabel="Open Exercise Plus actions"
-        onPress={() => setShowActions(true)}>
+        accessibilityLabel={spotifyEnabled ? 'Open Exercise Plus actions' : 'Open Exercise Bot'}
+        onPress={spotifyEnabled ? () => setShowActions(true) : openChat}>
         <Svg width={32} height={32} viewBox="0 0 98 92">
           <Path
             d="M23.1035 43.4394L30.8046 20.3359H40.7658L48.4669 43.4394L71.5704 51.1405V61.1017L48.4669 68.8029L40.7658 91.9063H30.8046L23.1035 68.8029L0 61.1017V51.1405L23.1035 43.4394Z"
@@ -85,11 +93,11 @@ const FloatingButton = () => {
           />
         </Svg>
       </TouchableOpacity>
-      <Modal visible={showActions} transparent animationType="fade" onRequestClose={() => setShowActions(false)}>
-        <SafeAreaProvider>
-        <Pressable accessible={false} style={styles.scrim} onPress={() => setShowActions(false)}>
-          <Pressable accessible={false} onPress={event => event.stopPropagation()}>
-            <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.actionSheet}>
+    </Animated.View>
+      <Modal visible={showActions && spotifyEnabled} transparent animationType="fade" onRequestClose={() => setShowActions(false)}>
+        <View style={styles.sheetContainer}>
+          <Pressable accessible={false} style={styles.scrim} onPress={() => setShowActions(false)} />
+            <View style={[styles.actionSheet, {paddingBottom: 20 + insets.bottom, paddingLeft: 20 + insets.left, paddingRight: 20 + insets.right}]}>
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>Exercise Plus</Text>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close actions" style={styles.closeButton} onPress={() => setShowActions(false)}><Text style={styles.close}>Close</Text></TouchableOpacity>
@@ -100,23 +108,19 @@ const FloatingButton = () => {
             {spotifyEnabled && <TouchableOpacity accessibilityRole="button" style={styles.action} onPress={() => { setShowActions(false); setShowMusic(true); }}>
               <Text style={styles.actionTitle}>Music player</Text><Text style={styles.actionDescription}>Connect Spotify or control playback</Text>
             </TouchableOpacity>}
-            </SafeAreaView>
-          </Pressable>
-        </Pressable>
-        </SafeAreaProvider>
+            </View>
+        </View>
       </Modal>
       <Modal visible={showMusic && spotifyEnabled} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowMusic(false)}>
-        <SafeAreaProvider>
-        <SafeAreaView style={styles.musicSheet}>
+        <View style={[styles.musicSheet, {paddingTop: 12 + insets.top, paddingBottom: insets.bottom, paddingLeft: 20 + insets.left, paddingRight: 20 + insets.right}]}>
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>Music player</Text>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close music player" style={styles.closeButton} onPress={() => setShowMusic(false)}><Text style={styles.close}>Close</Text></TouchableOpacity>
           </View>
           <ScrollView contentContainerStyle={styles.musicContent}><SpotifyPlayer modal /></ScrollView>
-        </SafeAreaView>
-        </SafeAreaProvider>
+        </View>
       </Modal>
-    </Animated.View>
+    </>
   );
 };
 
@@ -142,7 +146,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     zIndex: 999, // optional but helps ensure it’s on top
   },
-  scrim: {flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)'},
+  sheetContainer: {flex: 1, justifyContent: 'flex-end'},
+  scrim: {...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.35)'},
   actionSheet: {backgroundColor: '#f2f2f2', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 20, gap: 12},
   musicSheet: {flex: 1, backgroundColor: '#f2f2f2', paddingHorizontal: 20, paddingTop: 12},
   musicContent: {paddingBottom: 20},

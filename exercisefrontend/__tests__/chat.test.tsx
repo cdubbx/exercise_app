@@ -44,6 +44,8 @@ test('sends recent conversation history with the next question', async () => {
   await act(async () => { await chat.sendMessage('How many reps?'); });
   const body = JSON.parse(mockFetch.mock.calls[1][1].body);
   expect(body.query).toBe('How many reps?');
+  expect(body.share_planned_workouts).toBe(true);
+  expect(Alert.alert).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('planned exercises'), expect.any(Array), expect.any(Object));
   expect(body.conversation).toEqual([
     {role: 'user', content: 'What is a set?'},
     {role: 'assistant', content: 'A reply'},

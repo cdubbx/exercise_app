@@ -1,7 +1,7 @@
 import {afterEach, beforeEach, expect, jest, test} from '@jest/globals';
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {Alert, Text, TextInput, TouchableOpacity} from 'react-native';
+import {Alert, FlatList, Pressable, Text, TextInput, TouchableOpacity} from 'react-native';
 import BotScreen from '../screens/BotScreen';
 const mockSend = jest.fn(); const mockRetry = jest.fn(); const mockClear = jest.fn(); const mockBrowse = jest.fn(); const mockBack = jest.fn(); const mockNavigate = jest.fn(); const mockCanGoBack = jest.fn();
 let mockChat: any;
@@ -12,7 +12,7 @@ jest.mock('../utils/TutorialSystemService', () => ({useWalkThrough: () => mockTo
 jest.mock('react-native-safe-area-context', () => ({SafeAreaView: jest.requireActual<typeof import('react-native')>('react-native').View, SafeAreaProvider: jest.requireActual<typeof import('react-native')>('react-native').View, useSafeAreaInsets: () => ({top: 0, bottom: 0})}));
 let tree: renderer.ReactTestRenderer;
 const renderScreen = () => <BotScreen navigation={{canGoBack: mockCanGoBack, goBack: mockBack, navigate: mockNavigate} as any} route={{} as any} />;
-const press = (label: string) => act(() => tree.root.findAllByType(TouchableOpacity).find(node => node.props.accessibilityLabel === label || node.findAllByType(Text).some(text => text.props.children === label))!.props.onPress());
+const press = (label: string) => act(() => [...tree.root.findAllByType(TouchableOpacity), ...tree.root.findAllByType(Pressable)].find(node => node.props.accessibilityLabel === label || node.findAllByType(Text).some(text => text.props.children === label))!.props.onPress());
 beforeEach(() => {
   jest.useFakeTimers(); jest.clearAllMocks(); jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   mockCanGoBack.mockReturnValue(true); mockSend.mockReturnValue(Promise.resolve(true));
@@ -58,6 +58,11 @@ test('calendar action shows a confirmation button and requests the add action', 
   mockChat.messages = [{id: 'assistant-1', role: 'assistant', content: 'Plan this?', timestamp: 1,
     calendarAction: {day: 'Monday', workouts: [{exercise: {id: 'exercise-1', name: 'Biceps curl'}, reps: 10, sets: 3}]}, calendarActionStatus: 'idle'}];
   act(() => tree.update(renderScreen()));
+  expect(tree.root.findByType(FlatList).props.keyboardShouldPersistTaps).toBe('always');
+  expect(tree.root.findByType(FlatList).props.removeClippedSubviews).toBe(false);
+  expect(tree.root.findByType(FlatList).findAllByType(Pressable).some(button =>
+    button.props.accessibilityLabel === 'Add workout plan to calendar',
+  )).toBe(true);
   press('Add workout plan to calendar');
   expect(mockChat.addWorkoutToCalendar).toHaveBeenCalledWith('assistant-1');
 });

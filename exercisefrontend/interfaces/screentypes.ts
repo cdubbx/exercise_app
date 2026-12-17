@@ -45,6 +45,7 @@ export type ProfileStackParamList = {
   SavedExerciseList: {exercises: any[]};
   Settings: undefined;
   AddWorkoutScreen: undefined;
+  Phase2: {section: 'workouts' | 'friends' | 'trainers'};
   Login1: undefined;
   BotScreen: undefined;
 };

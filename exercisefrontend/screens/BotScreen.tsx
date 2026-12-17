@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {
-  ActivityIndicator, Alert, FlatList, Keyboard, KeyboardAvoidingView, Platform,
+  ActivityIndicator, Alert, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -54,6 +54,18 @@ const BotScreen: React.FC<Props> = ({navigation}) => {
     {text: 'Cancel', style: 'cancel'},
     {text: 'Clear', style: 'destructive', onPress: () => { clearConversation(); setInput(''); }},
   ]);
+  const renderCalendarButton = (item: ChatMessage) => {
+    const disabled = item.calendarActionStatus === 'saving' || item.calendarActionStatus === 'added';
+    return <>
+      <Pressable accessibilityRole="button" accessibilityLabel="Add workout plan to calendar"
+        accessibilityState={{disabled}} disabled={disabled}
+        onPress={() => { if (item.id) void addWorkoutToCalendar(item.id); }}
+        style={({pressed}) => [styles.calendarButton, disabled && styles.disabled, pressed && styles.pressed]}>
+        <Text style={styles.calendarButtonText}>{item.calendarActionStatus === 'saving' ? 'Adding…' : item.calendarActionStatus === 'added' ? 'Added to calendar' : 'Add to calendar'}</Text>
+      </Pressable>
+      {item.calendarActionStatus === 'error' && <Text accessibilityRole="alert" style={styles.exerciseHint}>Couldn’t add it. Tap to try again.</Text>}
+    </>;
+  };
   const inputComposer = <View style={[styles.composerArea, {paddingBottom: keyboardOpen ? 12 : Math.max(insets.bottom, 12)}]}>
     <View style={styles.composer}>
       <TextInput ref={composer} accessibilityLabel="Message Exercise Bot" value={input} onChangeText={setInput}
@@ -79,12 +91,13 @@ const BotScreen: React.FC<Props> = ({navigation}) => {
     </View>
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.body}>
       <FlatList ref={list} data={messages} keyExtractor={message => message.id!} style={styles.list}
-        contentContainerStyle={styles.messages} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.messages} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="always"
+        removeClippedSubviews={false}
         onScroll={({nativeEvent: {contentOffset, contentSize, layoutMeasurement}}) => {
           nearBottom.current = contentSize.height - layoutMeasurement.height - contentOffset.y < 100;
         }} scrollEventThrottle={100}
-        onLayout={() => { if (nearBottom.current) { list.current?.scrollToEnd({animated: true}); } }}
-        onContentSizeChange={() => { if (nearBottom.current) { list.current?.scrollToEnd({animated: true}); } }}
+        onLayout={() => { if (nearBottom.current) { list.current?.scrollToEnd({animated: false}); } }}
+        onContentSizeChange={() => { if (nearBottom.current) { list.current?.scrollToEnd({animated: false}); } }}
         ListEmptyComponent={<View style={styles.welcome}>
           <View style={styles.welcomeCard}>
             <Text style={styles.welcomeTitle}>Let’s talk workouts</Text>
@@ -98,25 +111,15 @@ const BotScreen: React.FC<Props> = ({navigation}) => {
             <Text style={styles.suggestionText}>{suggestion}</Text><Text style={styles.suggestionArrow}>↗</Text>
           </TouchableOpacity>)}
         </View>}
-        ListFooterComponent={<View>
-          {loading && <View accessibilityRole="alert" style={styles.loading}><ActivityIndicator color="black" /><Text style={styles.supportingText}>Getting a reply…</Text></View>}
-          {!!error && <View accessibilityRole="alert" style={styles.errorCard}>
-            <Text style={styles.errorTitle}>{error.unavailable ? 'Exercise Bot isn’t available yet' : 'Your question didn’t get a reply'}</Text>
-            <Text style={styles.supportingText}>{error.message}</Text>
-            <TouchableOpacity accessibilityRole="button" onPress={error.unavailable ? browseExercises : handleRetry} style={styles.browseButton}>
-              <Text style={styles.browseText}>{error.unavailable ? 'Browse exercises' : 'Try again'}</Text>
-            </TouchableOpacity>
-          </View>}
-        </View>}
-        renderItem={({item}) => <View style={[styles.message, item.role === 'user' ? styles.userMessage : styles.botMessage]}>
+        renderItem={({item}) => <View collapsable={false} style={[styles.message, item.role === 'user' ? styles.userMessage : styles.botMessage]}>
           <Text style={[styles.sender, item.role === 'user' && styles.whiteText]}>{item.role === 'user' ? 'You' : 'Exercise Bot'}</Text>
           {item.role === 'assistant'
             ? <ChatRichText content={item.content} />
             : <Text selectable style={[styles.messageText, styles.whiteText]}>{item.content}</Text>}
-          {item.role === 'assistant' && item.exercises?.map((exercise, index) => <TouchableOpacity key={exercise.id ?? index} accessibilityRole="button"
+          {item.role === 'assistant' && item.exercises?.map((exercise, index) => <Pressable key={exercise.id ?? index} accessibilityRole="button"
             onPress={() => navigation.navigate('ExerciseCard', {item: exercise})} style={styles.exerciseLink}>
             <Text style={styles.exerciseName}>{exercise.name}</Text><Text style={styles.exerciseHint}>View exercise →</Text>
-          </TouchableOpacity>)}
+          </Pressable>)}
           {item.role === 'assistant' && item.calendarAction && <View style={styles.calendarAction}>
             <Text style={styles.calendarActionTitle}>Workout plan</Text>
             <Text style={styles.exerciseHint}>{item.calendarAction.day} · {item.calendarAction.time_of_day}</Text>
@@ -124,15 +127,18 @@ const BotScreen: React.FC<Props> = ({navigation}) => {
               <Text style={styles.exerciseName}>{workout.exercise.name}</Text>
               <Text style={styles.exerciseHint}>{workout.sets} sets × {workout.reps} reps</Text>
             </View>)}
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add workout plan to calendar"
-              accessibilityState={{disabled: item.calendarActionStatus === 'saving' || item.calendarActionStatus === 'added'}}
-              disabled={item.calendarActionStatus === 'saving' || item.calendarActionStatus === 'added'}
-              onPress={() => { if (item.id) void addWorkoutToCalendar(item.id); }}
-              style={[styles.calendarButton, (item.calendarActionStatus === 'saving' || item.calendarActionStatus === 'added') && styles.disabled]}>
-              <Text style={styles.calendarButtonText}>{item.calendarActionStatus === 'saving' ? 'Adding…' : item.calendarActionStatus === 'added' ? 'Added to calendar' : 'Add to calendar'}</Text>
-            </TouchableOpacity>
-            {item.calendarActionStatus === 'error' && <Text accessibilityRole="alert" style={styles.exerciseHint}>Couldn’t add it. Tap to try again.</Text>}
+            {renderCalendarButton(item)}
           </View>}
+        </View>}
+        ListFooterComponent={<View>
+        {loading && <View accessibilityRole="alert" style={styles.loading}><ActivityIndicator color="black" /><Text style={styles.supportingText}>Getting a reply…</Text></View>}
+        {!!error && <View accessibilityRole="alert" style={styles.errorCard}>
+          <Text style={styles.errorTitle}>{error.unavailable ? 'Exercise Bot isn’t available yet' : 'Your question didn’t get a reply'}</Text>
+          <Text style={styles.supportingText}>{error.message}</Text>
+          <TouchableOpacity accessibilityRole="button" onPress={error.unavailable ? browseExercises : handleRetry} style={styles.browseButton}>
+            <Text style={styles.browseText}>{error.unavailable ? 'Browse exercises' : 'Try again'}</Text>
+          </TouchableOpacity>
+        </View>}
         </View>}
       />
       {tour.wrap('bot-screen-tooltip', inputComposer, {
@@ -184,6 +190,7 @@ const styles = StyleSheet.create({
   calendarActionTitle: {fontSize: 12, color: '#555', fontWeight: '600'},
   calendarWorkoutRow: {paddingVertical: 4, gap: 2},
   calendarButton: {backgroundColor: 'black', borderRadius: 10, minHeight: 42, alignItems: 'center', justifyContent: 'center', marginTop: 4},
+  pressed: {opacity: 0.7},
   calendarButtonText: {fontSize: 13, color: 'white', fontWeight: '600'},
 });
 export default BotScreen;

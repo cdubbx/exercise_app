@@ -17,6 +17,8 @@ import {Exercise} from '../interfaces/interfaces';
 import BodyPartExercise from '../cards/BodyPartExerciseCard';
 import {useWalkThrough} from '../utils/TutorialSystemService';
 import {openTab} from '../services/navigation';
+import {phase2Enabled} from '../services/phase2Enabled';
+import DashboardWidgets from '../components/DashboardWidgets';
 
 type Props = NativeStackScreenProps<ExploreStackParamList, 'ExplorePage'>;
 const bodyParts = [
@@ -90,6 +92,7 @@ export default function HomeScreen({navigation}: Props): React.JSX.Element {
         </TouchableOpacity>
       </View>
       {tour.wrap('search-bar', searchBar, {order: 1, placement: 'bottom', showChildInTooltip: false, content: <Text>Search for an exercise or body part here.</Text>})}
+      {phase2Enabled && user?.id && !query && <DashboardWidgets key={user.id} userId={user.id} />}
       {query.length > 0 && !searching && <Text style={styles.hint}>Type at least 3 characters to search.</Text>}
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>{searching ? 'Search results' : 'Browse by body part'}</Text>

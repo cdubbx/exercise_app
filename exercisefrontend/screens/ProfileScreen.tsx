@@ -17,6 +17,7 @@ import FetchedExercise from '../cards/FetchedExercise';
 import {ProfileStackParamList} from '../interfaces/screentypes';
 import {useWalkThrough} from '../utils/TutorialSystemService';
 import {formatDate} from '../utils/utils';
+import {phase2Enabled} from '../services/phase2Enabled';
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'Profile'>;
 interface ProfileDraft {username: string; weight: string; goal_weight: string; phone_number: string; image_url?: string}
@@ -93,10 +94,18 @@ export default function ProfileScreen({navigation}: Props): React.JSX.Element {
     {id: 'edit', title: 'Edit Profile', image: Platform.select({ios: 'square.and.pencil'})},
     {id: 'settings', title: 'Settings', image: Platform.select({ios: 'gearshape'})},
     {id: 'addWorkout', title: 'Add Workout', image: Platform.select({ios: 'plus'})},
+    ...(phase2Enabled && user?.id ? [
+      {id: 'workouts', title: 'Share Workouts'},
+      {id: 'friends', title: 'Friends'},
+      {id: 'trainers', title: 'Find a Trainer'},
+    ] : []),
   ]} onPressAction={({nativeEvent}) => {
     if (nativeEvent.event === 'edit') { openEditor(); }
     else if (nativeEvent.event === 'settings') { navigation.navigate('Settings'); }
     else if (nativeEvent.event === 'addWorkout') { navigation.navigate('AddWorkoutScreen'); }
+    else if (nativeEvent.event === 'workouts' || nativeEvent.event === 'friends' || nativeEvent.event === 'trainers') {
+      navigation.navigate('Phase2', {section: nativeEvent.event});
+    }
   }}><TouchableOpacity accessibilityRole="button" accessibilityLabel="Profile options" style={styles.menuButton}>
     <Text style={styles.menuText}>•••</Text>
   </TouchableOpacity></MenuView>;

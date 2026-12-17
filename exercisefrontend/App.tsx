@@ -21,6 +21,8 @@ import HomeScreen from './screens/HomeScreen';
 import {getAuthToken, useAuth, useUser, useUserContext} from './hooks/auth';
 import ExploreScreen from './screens/ExploreScreen';
 import ProfileScreen from './screens/ProfileScreen';
+import Phase2Screen from './screens/Phase2Screen';
+import {phase2Enabled} from './services/phase2Enabled';
 import BodyPart from './screens/BodyPart';
 import ExerciseCard from './cards/ExerciseCard';
 import CalendarCard from './screens/Calendar';
@@ -192,6 +194,7 @@ const ProfileNavigator = () => {
       <ProfileStack.Screen name="Settings" component={Settings} />
       <ProfileStack.Screen name="AddWorkoutScreen" component={WorkoutForm} />
       <ProfileStack.Screen name="Login1" component={AuthNavigator} />
+      {phase2Enabled && <ProfileStack.Screen name="Phase2" component={Phase2Screen} />}
 
 
     </ProfileStack.Navigator>

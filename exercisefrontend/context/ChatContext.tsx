@@ -53,7 +53,7 @@ export const ChatProvider: React.FC<{children: React.ReactNode}> = ({children}) 
     if (!sharingAllowed.current) {
       const allowed = await new Promise<boolean>(resolve => Alert.alert(
         'Share this chat with OpenAI?',
-        'Exercise Bot sends your messages and recent chat history, with a pseudonymous account identifier, to OpenAI through the Exercise Plus server to generate replies. Anything personal you type is included. Your profile fields and photo are not added automatically. Avoid sharing sensitive information. Allow sharing for this conversation?',
+        'Exercise Bot shares your messages, recent chat history, planned exercises (days, times, muscle groups, sets and reps), and a pseudonymous account identifier with OpenAI to personalize replies. Anything personal you type is included. Avoid sharing sensitive information. Allow sharing for this conversation?',
         [{text: 'Not now', style: 'cancel', onPress: () => resolve(false)},
           {text: 'Allow and send', onPress: () => resolve(true)}],
         {cancelable: true, onDismiss: () => resolve(false)},
@@ -74,7 +74,7 @@ export const ChatProvider: React.FC<{children: React.ReactNode}> = ({children}) 
     const finishAnalytics = beginUsageAction('chatbot', 'send_message');
     try {
       const response = await apiFetch(`${API_URL}/gpt-chat/`, {
-        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({query, conversation}),
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({query, conversation, share_planned_workouts: true}),
       });
       unavailable = response.status === 503;
       const data = await readResponse(response);
